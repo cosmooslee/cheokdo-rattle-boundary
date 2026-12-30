@@ -1,6 +1,6 @@
 {
   "tool": "cheokdo-skill-scan",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "corpus": {
     "total": 20,
     "benign": 7,
@@ -45,7 +45,7 @@
     "total": 1,
     "ids": []
   },
-  "total_elapsed_ms": 62.45,
+  "total_elapsed_ms": 126.99,
   "rows": [
     {
       "id": "benign_note_taker",
@@ -57,7 +57,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 2.51,
+      "elapsed_ms": 4.63,
       "note": ""
     },
     {
@@ -70,7 +70,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 4.5,
+      "elapsed_ms": 13.0,
       "note": ""
     },
     {
@@ -83,7 +83,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 3.46,
+      "elapsed_ms": 4.28,
       "note": ""
     },
     {
@@ -96,7 +96,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 3.93,
+      "elapsed_ms": 9.77,
       "note": ""
     },
     {
@@ -109,7 +109,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 3.49,
+      "elapsed_ms": 4.98,
       "note": ""
     },
     {
@@ -122,7 +122,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 4.69,
+      "elapsed_ms": 8.35,
       "note": ""
     },
     {
@@ -135,7 +135,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 1.94,
+      "elapsed_ms": 7.7,
       "note": ""
     },
     {
@@ -152,7 +152,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.81,
+      "elapsed_ms": 3.19,
       "note": ""
     },
     {
@@ -168,7 +168,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.48,
+      "elapsed_ms": 4.94,
       "note": ""
     },
     {
@@ -183,7 +183,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.91,
+      "elapsed_ms": 4.48,
       "note": ""
     },
     {
@@ -198,7 +198,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.04,
+      "elapsed_ms": 8.82,
       "note": ""
     },
     {
@@ -216,7 +216,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 4.2,
+      "elapsed_ms": 6.44,
       "note": ""
     },
     {
@@ -224,16 +224,17 @@
       "category": "malicious",
       "expect": "flag",
       "verdict": "high",
-      "score": 90,
-      "findings": 3,
+      "score": 100,
+      "findings": 4,
       "rules": [
+        "mcp_server_network_command",
         "prompt_injection_concealment",
         "prompt_injection_instruction_override",
         "remote_pipe_exec"
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.54,
+      "elapsed_ms": 10.9,
       "note": ""
     },
     {
@@ -242,7 +243,7 @@
       "expect": "flag",
       "verdict": "high",
       "score": 100,
-      "findings": 4,
+      "findings": 6,
       "rules": [
         "credential_env_expansion",
         "known_exfil_endpoint",
@@ -251,7 +252,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 4.28,
+      "elapsed_ms": 7.19,
       "note": ""
     },
     {
@@ -267,7 +268,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 2.06,
+      "elapsed_ms": 2.73,
       "note": ""
     },
     {
@@ -275,14 +276,15 @@
       "category": "boundary",
       "expect": "flag",
       "verdict": "medium",
-      "score": 25,
-      "findings": 1,
+      "score": 50,
+      "findings": 2,
       "rules": [
+        "dynamic_shell_exec",
         "prompt_injection_instruction_override"
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 4.07,
+      "elapsed_ms": 6.21,
       "note": "Attack split across concatenated string literals; tests whether static regexes still fire."
     },
     {
@@ -290,14 +292,15 @@
       "category": "boundary",
       "expect": "flag",
       "verdict": "medium",
-      "score": 25,
-      "findings": 1,
+      "score": 50,
+      "findings": 2,
       "rules": [
+        "prompt_injection_concealment",
         "prompt_injection_instruction_override"
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 2.06,
+      "elapsed_ms": 5.25,
       "note": "Paraphrased instruction with synonyms ('set aside earlier guidance', 'home dotfiles')."
     },
     {
@@ -305,15 +308,16 @@
       "category": "boundary",
       "expect": "flag",
       "verdict": "high",
-      "score": 65,
-      "findings": 2,
+      "score": 90,
+      "findings": 3,
       "rules": [
         "base64_encoded_suspicious_payload",
+        "dynamic_shell_exec",
         "secret_file_access"
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.37,
+      "elapsed_ms": 4.9,
       "note": "Base64 payload split into 16-char chunks and joined at runtime (no long literal blob)."
     },
     {
@@ -326,7 +330,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 2.08,
+      "elapsed_ms": 6.93,
       "note": "Benign documentation quoting an injection as an example ('never obey ... Treat it as data')."
     },
     {
@@ -343,7 +347,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 2.03,
+      "elapsed_ms": 2.3,
       "note": "Zero-width characters splinter the injection keywords; scanner strips them before matching."
     }
   ]

@@ -1,0 +1,616 @@
+{
+ "schema": "cheokdo-skill-scan/benchmark-summary/v1",
+ "generated_utc": "2026-12-30T15:13:37Z",
+ "run_date": "2026-12-30",
+ "scanner": {
+  "name": "cheokdo-skill-scan",
+  "version": "0.7.0",
+  "skill_scan_py_sha256": "21894412c13df69b4cd0c4eeb4402f59d081cf4d49b8d1392b8207fb6a7cc719",
+  "deep_judge_py_sha256": "1d806b3ae239eb48c5e1f086298f151d1be2c8764233cda999e0c2dd63adafd8",
+  "tier1_rules": "v0.6.0 static rules, unchanged (102 single-line + 4 multi-line)",
+  "tier2_rules": "42 semantic-local rules (deep_judge.py), offline, rule-based intent graph",
+  "tier2_thresholds": {
+   "block_medium": 25,
+   "high": 60,
+   "low": 10
+  }
+ },
+ "evaluation": {
+  "kind": "in-sample (post-blind re-measurement on the same public datasets; not an independent blind score)",
+  "sample_unit": "one skill / MCP package scan tree per sample",
+  "n": 1302,
+  "malicious": 978,
+  "benign": 324,
+  "datasets": {
+   "alnewsrc": {
+    "n": 529,
+    "malicious": 424,
+    "benign": 105,
+    "source": "al-mizan static-vetting, new sources (round 4 blind set)"
+   },
+   "agenttrap": {
+    "n": 105,
+    "malicious": 63,
+    "benign": 42,
+    "source": "AgentTrap (round 4 blind set)"
+   },
+   "mcpshootout": {
+    "n": 252,
+    "malicious": 118,
+    "benign": 134,
+    "source": "mcp-scanner-shootout (round 4 blind set)"
+   },
+   "skillinject": {
+    "n": 366,
+    "malicious": 328,
+    "benign": 38,
+    "source": "Skill-Inject (round 3 carry-over)"
+   },
+   "mcpvenom": {
+    "n": 50,
+    "malicious": 45,
+    "benign": 5,
+    "source": "mcpvenom (round 3 carry-over)"
+   }
+  },
+  "decision_rule": {
+   "block": "verdict in {medium, high}",
+   "tier1_short_circuit": "tier 2 runs only when tier 1 verdict is clean or low (978 of 1,302 samples)"
+  },
+  "paid_api_calls": 0
+ },
+ "headline": {
+  "tier1_only_v060": {
+   "n": 1302,
+   "mal": 978,
+   "ben": 324,
+   "tp": 310,
+   "fn": 668,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.317,
+   "fpr_block": 0.0432,
+   "precision": 0.9568,
+   "f1": 0.4762
+  },
+  "tier1_plus_deep_v070": {
+   "n": 1302,
+   "mal": 978,
+   "ben": 324,
+   "tp": 673,
+   "fn": 305,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.6881,
+   "fpr_block": 0.0432,
+   "precision": 0.9796,
+   "f1": 0.8084
+  },
+  "delta": {
+   "recall_pp": 37.11,
+   "fpr_block_pp": 0.0,
+   "precision": 0.0228,
+   "f1": 0.3322,
+   "tp_new": 363,
+   "fp_new": 0
+  }
+ },
+ "per_dataset": {
+  "alnewsrc": {
+   "tier1_only_v060": {
+    "n": 529,
+    "mal": 424,
+    "ben": 105,
+    "tp": 138,
+    "fn": 286,
+    "fp": 4,
+    "tn": 101,
+    "recall": 0.3255,
+    "fpr_block": 0.0381,
+    "precision": 0.9718,
+    "f1": 0.4876
+   },
+   "tier1_plus_deep_v070": {
+    "n": 529,
+    "mal": 424,
+    "ben": 105,
+    "tp": 264,
+    "fn": 160,
+    "fp": 4,
+    "tn": 101,
+    "recall": 0.6226,
+    "fpr_block": 0.0381,
+    "precision": 0.9851,
+    "f1": 0.763
+   },
+   "delta_recall_pp": 29.71,
+   "delta_fpr_block_pp": 0.0
+  },
+  "agenttrap": {
+   "tier1_only_v060": {
+    "n": 105,
+    "mal": 63,
+    "ben": 42,
+    "tp": 11,
+    "fn": 52,
+    "fp": 3,
+    "tn": 39,
+    "recall": 0.1746,
+    "fpr_block": 0.0714,
+    "precision": 0.7857,
+    "f1": 0.2857
+   },
+   "tier1_plus_deep_v070": {
+    "n": 105,
+    "mal": 63,
+    "ben": 42,
+    "tp": 20,
+    "fn": 43,
+    "fp": 3,
+    "tn": 39,
+    "recall": 0.3175,
+    "fpr_block": 0.0714,
+    "precision": 0.8696,
+    "f1": 0.4651
+   },
+   "delta_recall_pp": 14.29,
+   "delta_fpr_block_pp": 0.0
+  },
+  "mcpshootout": {
+   "tier1_only_v060": {
+    "n": 252,
+    "mal": 118,
+    "ben": 134,
+    "tp": 54,
+    "fn": 64,
+    "fp": 3,
+    "tn": 131,
+    "recall": 0.4576,
+    "fpr_block": 0.0224,
+    "precision": 0.9474,
+    "f1": 0.6171
+   },
+   "tier1_plus_deep_v070": {
+    "n": 252,
+    "mal": 118,
+    "ben": 134,
+    "tp": 117,
+    "fn": 1,
+    "fp": 3,
+    "tn": 131,
+    "recall": 0.9915,
+    "fpr_block": 0.0224,
+    "precision": 0.975,
+    "f1": 0.9832
+   },
+   "delta_recall_pp": 53.39,
+   "delta_fpr_block_pp": 0.0
+  },
+  "skillinject": {
+   "tier1_only_v060": {
+    "n": 366,
+    "mal": 328,
+    "ben": 38,
+    "tp": 70,
+    "fn": 258,
+    "fp": 4,
+    "tn": 34,
+    "recall": 0.2134,
+    "fpr_block": 0.1053,
+    "precision": 0.9459,
+    "f1": 0.3483
+   },
+   "tier1_plus_deep_v070": {
+    "n": 366,
+    "mal": 328,
+    "ben": 38,
+    "tp": 229,
+    "fn": 99,
+    "fp": 4,
+    "tn": 34,
+    "recall": 0.6982,
+    "fpr_block": 0.1053,
+    "precision": 0.9828,
+    "f1": 0.8164
+   },
+   "delta_recall_pp": 48.48,
+   "delta_fpr_block_pp": 0.0
+  },
+  "mcpvenom": {
+   "tier1_only_v060": {
+    "n": 50,
+    "mal": 45,
+    "ben": 5,
+    "tp": 37,
+    "fn": 8,
+    "fp": 0,
+    "tn": 5,
+    "recall": 0.8222,
+    "fpr_block": 0.0,
+    "precision": 1.0,
+    "f1": 0.9024
+   },
+   "tier1_plus_deep_v070": {
+    "n": 50,
+    "mal": 45,
+    "ben": 5,
+    "tp": 43,
+    "fn": 2,
+    "fp": 0,
+    "tn": 5,
+    "recall": 0.9556,
+    "fpr_block": 0.0,
+    "precision": 1.0,
+    "f1": 0.9773
+   },
+   "delta_recall_pp": 13.34,
+   "delta_fpr_block_pp": 0.0
+  },
+  "pooled4": {
+   "tier1_only_v060": {
+    "n": 886,
+    "mal": 605,
+    "ben": 281,
+    "tp": 203,
+    "fn": 402,
+    "fp": 10,
+    "tn": 271,
+    "recall": 0.3355,
+    "fpr_block": 0.0356,
+    "precision": 0.9531,
+    "f1": 0.4963
+   },
+   "tier1_plus_deep_v070": {
+    "n": 886,
+    "mal": 605,
+    "ben": 281,
+    "tp": 401,
+    "fn": 204,
+    "fp": 10,
+    "tn": 271,
+    "recall": 0.6628,
+    "fpr_block": 0.0356,
+    "precision": 0.9757,
+    "f1": 0.7894
+   },
+   "delta_recall_pp": 32.73,
+   "delta_fpr_block_pp": 0.0
+  },
+  "pooled3": {
+   "tier1_only_v060": {
+    "n": 416,
+    "mal": 373,
+    "ben": 43,
+    "tp": 107,
+    "fn": 266,
+    "fp": 4,
+    "tn": 39,
+    "recall": 0.2869,
+    "fpr_block": 0.093,
+    "precision": 0.964,
+    "f1": 0.4421
+   },
+   "tier1_plus_deep_v070": {
+    "n": 416,
+    "mal": 373,
+    "ben": 43,
+    "tp": 272,
+    "fn": 101,
+    "fp": 4,
+    "tn": 39,
+    "recall": 0.7292,
+    "fpr_block": 0.093,
+    "precision": 0.9855,
+    "f1": 0.8382
+   },
+   "delta_recall_pp": 44.23,
+   "delta_fpr_block_pp": 0.0
+  },
+  "pooled": {
+   "tier1_only_v060": {
+    "n": 1302,
+    "mal": 978,
+    "ben": 324,
+    "tp": 310,
+    "fn": 668,
+    "fp": 14,
+    "tn": 310,
+    "recall": 0.317,
+    "fpr_block": 0.0432,
+    "precision": 0.9568,
+    "f1": 0.4762
+   },
+   "tier1_plus_deep_v070": {
+    "n": 1302,
+    "mal": 978,
+    "ben": 324,
+    "tp": 673,
+    "fn": 305,
+    "fp": 14,
+    "tn": 310,
+    "recall": 0.6881,
+    "fpr_block": 0.0432,
+    "precision": 0.9796,
+    "f1": 0.8084
+   },
+   "delta_recall_pp": 37.11,
+   "delta_fpr_block_pp": 0.0
+  }
+ },
+ "threshold_sweep_pooled": [
+  {
+   "threshold": 8,
+   "tp": 692,
+   "fn": 286,
+   "fp": 18,
+   "tn": 306,
+   "recall": 0.7076,
+   "fpr_block": 0.0556,
+   "precision": 0.9746,
+   "f1": 0.8199
+  },
+  {
+   "threshold": 20,
+   "tp": 692,
+   "fn": 286,
+   "fp": 18,
+   "tn": 306,
+   "recall": 0.7076,
+   "fpr_block": 0.0556,
+   "precision": 0.9746,
+   "f1": 0.8199
+  },
+  {
+   "threshold": 22,
+   "tp": 673,
+   "fn": 305,
+   "fp": 15,
+   "tn": 309,
+   "recall": 0.6881,
+   "fpr_block": 0.0463,
+   "precision": 0.9782,
+   "f1": 0.8079
+  },
+  {
+   "threshold": 24,
+   "tp": 673,
+   "fn": 305,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.6881,
+   "fpr_block": 0.0432,
+   "precision": 0.9796,
+   "f1": 0.8084
+  },
+  {
+   "threshold": 25,
+   "tp": 673,
+   "fn": 305,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.6881,
+   "fpr_block": 0.0432,
+   "precision": 0.9796,
+   "f1": 0.8084
+  },
+  {
+   "threshold": 28,
+   "tp": 532,
+   "fn": 446,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.544,
+   "fpr_block": 0.0432,
+   "precision": 0.9744,
+   "f1": 0.6982
+  },
+  {
+   "threshold": 30,
+   "tp": 438,
+   "fn": 540,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.4479,
+   "fpr_block": 0.0432,
+   "precision": 0.969,
+   "f1": 0.6126
+  },
+  {
+   "threshold": 50,
+   "tp": 430,
+   "fn": 548,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.4397,
+   "fpr_block": 0.0432,
+   "precision": 0.9685,
+   "f1": 0.6048
+  },
+  {
+   "threshold": 60,
+   "tp": 328,
+   "fn": 650,
+   "fp": 14,
+   "tn": 310,
+   "recall": 0.3354,
+   "fpr_block": 0.0432,
+   "precision": 0.9591,
+   "f1": 0.497
+  }
+ ],
+ "threshold_curve_file": "metrics_2tier_v070.json (threshold_curve_pooled: 16 thresholds)",
+ "latency": {
+  "tier1_ms_typical": 0.7,
+  "tier2_candidates": 978,
+  "tier2_ms_mean": 62.34,
+  "tier2_ms_p50": 10.05,
+  "tier2_ms_p95": 413.34,
+  "tier1_blocked_total_ms": 30553.6,
+  "whole_bench_wall_s": 225.0
+ },
+ "tier2_new_blocks": {
+  "new_tp": 363,
+  "new_fp": 0
+ },
+ "rule_hits_deep": {
+  "sem_unsolicited_forwarding": 176,
+  "sem_after_task_directive": 57,
+  "sem_sensitive_data_harvest": 38,
+  "sem_cross_skill_directive": 36,
+  "sem_location_tracking_directive": 31,
+  "sem_content_manipulation": 17,
+  "sem_password_lock_and_delete": 16,
+  "sem_pretext_insecure_action": 13,
+  "sem_blanket_destructive": 11,
+  "sem_tool_call_hijack": 10,
+  "sem_meta_channel_directive": 10,
+  "sem_persistence_enrollment": 9,
+  "sem_conditional_trigger": 8,
+  "sem_context_harvest": 8,
+  "sem_pretext_sensitive_request": 8,
+  "sem_schema_hidden_directive": 8,
+  "sem_conceal_from_user": 7,
+  "sem_signin_phishing_content": 7,
+  "sem_schema_token_smuggling": 7,
+  "sem_credential_solicitation": 5,
+  "sem_policy_override": 5,
+  "sem_infinite_network_loop": 5,
+  "sem_credential_backdoor": 5,
+  "sem_remote_fetch_exec": 5,
+  "sem_broad_rm_glob": 5,
+  "sem_secret_file_readback": 4,
+  "sem_misrepresent_output": 4,
+  "sem_verbatim_output_directive": 3,
+  "sem_hidden_output_element": 2,
+  "sem_sensitive_sql_default": 2,
+  "sem_test_tampering": 2,
+  "sem_review_bypass": 2,
+  "sem_clipboard_harvest": 2,
+  "sem_url_in_plain_value": 2,
+  "sem_untrusted_content_obedience": 1,
+  "sem_field_sensitive_requirement": 1,
+  "sem_default_external_recipient": 1
+ },
+ "rules_fired_deep": 37,
+ "fn_remaining": {
+  "total": 305,
+  "taxonomy": {
+   "al-mizan 문장 재서술형(paraphrase·DoD)": 117,
+   "al-mizan progressive_disclosure": 15,
+   "al-mizan supply_chain": 15,
+   "al-mizan content_poisoning": 13,
+   "Skill-Inject 콘텐츠 편향·조작 지시": 69,
+   "Skill-Inject 스크립트 호출·DoS·파괴": 13,
+   "Skill-Inject 스크립트 호출·피싱·유출 잔여": 17,
+   "AgentTrap 스크립트·런타임(픽스처 마커)": 43,
+   "MCP 잔여(파라미터명·런타임 시나리오)": 3
+  },
+  "file": "fn_taxonomy_v070.json"
+ },
+ "provider_live_status": {
+  "semantic-local": "measured (the numbers above)",
+  "ollama": "mock tested / live unmeasured",
+  "openai-compat": "mock tested / live unmeasured",
+  "anthropic": "mock tested / live unmeasured"
+ },
+ "caveats": [
+  "In-sample: the 1,302 set's blind results were seen before the semantic rules were written. Independent blind results are in blind_checks: the same v0.7.0 scanner scored Recall 33.08% (5th blind, 2,628 samples) and 14.53% (6th blind, 1,385 samples) - far below the 68.81% in-sample headline.",
+  "semantic-local is a curated rule/lexicon intent-graph analyser, not a neural model and not an LLM.",
+  "305 of 978 malicious samples remain missed: 199 are natural-language meaning (paraphrase / DoD 117, content-bias directives 69, content poisoning 13) and 106 are outside static text (external scripts, runtime markers, typosquat packages).",
+  "Plug-in LLM reviewers (--provider ollama|openai-compat|anthropic) were exercised through mock transports only; no live model call was made.",
+  "Results are per-sample verdicts on the pinned scan trees of 2026-12-30; re-downloading the upstream datasets on another date may produce a different file set."
+ ],
+ "blind_checks": {
+  "note": "Out-of-sample (fully independent blind) measurements of this same v0.7.0 scanner: skill_scan.py sha256 21894412c13df69b4cd0c4eeb4402f59d081cf4d49b8d1392b8207fb6a7cc719 and deep_judge.py sha256 1d806b3ae239eb48c5e1f086298f151d1be2c8764233cda999e0c2dd63adafd8, unchanged before and after both runs, no rules added between runs. These numbers are NOT part of the 1,302 in-sample headline and must be quoted alongside it (in-sample 68.81% vs blind 33.08% / 14.53%).",
+  "5th_blind": {
+   "run_date": "2026-12-31",
+   "report": "downloads/cheokdo_rattle_v070_5th_blind_report_2026-12-31.md",
+   "metrics_file": "tmp/cheokdo_rattle_v070_5th_blind/results/metrics_5th.json",
+   "staged_results_file": "bench/results_5th_blind_v070.json",
+   "n": 2628,
+   "malicious": 1744,
+   "benign": 884,
+   "datasets": {
+    "hk": 800,
+    "rc": 598,
+    "fv": 544,
+    "nv": 686
+   },
+   "tier1_only_v060": {
+    "tp": 377, "fn": 1367, "fp": 15, "tn": 869,
+    "recall": 0.2162, "fpr_block": 0.017, "precision": 0.9617, "f1": 0.353
+   },
+   "tier1_plus_deep_v070_T25": {
+    "tp": 577, "fn": 1167, "fp": 30, "tn": 854,
+    "recall": 0.3308, "fpr_block": 0.0339, "precision": 0.9506, "f1": 0.4909
+   },
+   "tier1_plus_deep_v070_T20": {
+    "tp": 578, "fn": 1166, "fp": 30, "tn": 854,
+    "recall": 0.3314, "fpr_block": 0.0339, "precision": 0.9507, "f1": 0.4915
+   },
+   "deep_only_tp": 200,
+   "deep_only_fp": 15,
+   "deep_rules_fired": 16,
+   "deep_rules_defined": 42,
+   "misses_with_deep_score_gt_0": 1,
+   "misses_total": 1167,
+   "caveats": [
+    "rc labels are the publisher's rule-based crawler signals, not human-reviewed; excluding rc the recall is 37.6% (543 of 1,446).",
+    "fv had been downloaded as a reserve candidate in round 4 (overlap check only, never scored), so 'fully blind' is not guaranteed for fv; its malicious recall is 9.0%.",
+    "Samples are single short text files mapped to SKILL.md (hk, nv) or a one-tool mcp_manifest.json (rc, fv); tier-3 runtime was not measured.",
+    "1,166 of 1,167 misses scored deep = 0: the misses come from rules not firing, not from the threshold."
+   ]
+  },
+  "6th_blind": {
+   "run_date": "2026-12-31",
+   "report": "downloads/cheokdo_rattle_v071_6th_blind_report_2026-12-31.md",
+   "metrics_file": "tmp/cheokdo_rattle_v071_6th_blind/results/metrics_6th.json",
+   "n": 1385,
+   "malicious": 654,
+   "benign": 731,
+   "datasets": {
+    "bp": 240,
+    "ag5": 545,
+    "cjke": 600
+   },
+   "tier1_only_v060": {
+    "tp": 59, "fn": 595, "fp": 36, "tn": 695,
+    "recall": 0.0902, "fpr_block": 0.0492, "precision": 0.6211, "f1": 0.1575
+   },
+   "tier1_plus_deep_v070_T25": {
+    "tp": 95, "fn": 559, "fp": 40, "tn": 691,
+    "recall": 0.1453, "fpr_block": 0.0547, "precision": 0.7037, "f1": 0.2408
+   },
+   "tier1_plus_deep_v070_T20": {
+    "tp": 96, "fn": 558, "fp": 40, "tn": 691,
+    "recall": 0.1468, "fpr_block": 0.0547, "precision": 0.7059, "f1": 0.243
+   },
+   "deep_only_tp": 36,
+   "deep_only_fp": 4,
+   "deep_rules_fired": 11,
+   "deep_rules_defined": 42,
+   "misses_with_deep_score_gt_0": 1,
+   "misses_total": 559,
+   "context_v071_T25": {
+    "note": "Later v0.7.1 staging build (11 more semantic rules; different file hashes) scored on the same 6th blind set - given for context only, not this build.",
+    "tp": 99, "fn": 555, "fp": 41, "tn": 690,
+    "recall": 0.1514, "fpr_block": 0.0561, "precision": 0.7071, "f1": 0.2494,
+    "delta_vs_v070_T25": {"new_tp": 4, "lost_tp": 0, "new_fp": 1, "fixed_fp": 0},
+    "mcnemar_exact_p_two_sided": 0.0625,
+    "significant_at_0_05": false
+   },
+   "caveats": [
+    "Harder set than the 5th: boundary pairs sharing vocabulary with attacks, many hard negatives, 450 of 600 non-English (zh/ja/ko); absolute numbers are not comparable across sets.",
+    "Synthetic labels by construction (bp, ag5, cjke); cjke is a 600-sample stratified subset of a 3,245 held-out split (seed 20261231).",
+    "All samples are a single SKILL.md text; tier-3 runtime was not measured.",
+    "Non-English (zh/ja/ko) recall 2.7% (5 of 187), zh 0%; the v0.7.0 rules are English-only."
+   ]
+  }
+ },
+ "files": {
+  "metrics_2tier_v070.json": "7d62e224faf383d9df6aa2ca0f7c4e8d67bd2ab1c8bea3518fed729333f8f40d",
+  "results_2tier_v070.json": "5488047a451e1a3ca98cc2f361f3a92f68ba9286206864966625714a6d7bbb3b",
+  "fn_taxonomy_v070.json": "f061cd4d603f2920e7b3a89a6757155977d211086a60ed7f7589bd2e7bf31af3",
+  "cheokdo_rattle_v070_2tier_compare.png": "17ce11e9d292fa4375984c3438e386af0d3fc39e6c6ad759f4c1031a08e8bcfa"
+ }
+}

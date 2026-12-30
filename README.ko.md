@@ -4,8 +4,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 70 passed, 1 skipped](https://img.shields.io/badge/Tests-70_passed,_1_skipped-brightgreen.svg)](tests/test_skill_scan.py)
-[![skill_scan: v0.6.0](https://img.shields.io/badge/skill__scan-v0.6.0-6d28d9.svg)](skill_scan.py)
+[![Tests: 100 passed, 1 skipped](https://img.shields.io/badge/Tests-100_passed,_1_skipped-brightgreen.svg)](tests/)
+[![skill_scan: v0.7.0](https://img.shields.io/badge/skill__scan-v0.7.0-6d28d9.svg)](skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#라이선스)
 
@@ -22,11 +22,13 @@
 
 이 폴더에는 산출물이 둘 있다:
 
-1. **`skill_scan.py`**(v0.6.0 — 단일줄 규칙 102 + 멀티라인 4) — AI 에이전트 스킬(`SKILL.md`, 스크립트,
+1. **`skill_scan.py` + `deep_judge.py`**(v0.7.0 — 1단 정적 규칙 102 + 멀티라인 4, `--deep` 2단 의미 룰 42) — AI 에이전트 스킬(`SKILL.md`, 스크립트,
    `.pyc`, MCP 설정 JSON, 플러그인 매니페스트)을 설치 전에 정적으로 검사한다. 프롬프트 인젝션,
    MCP 툴 메타데이터 지시, 에이전트 설정 변조, 비밀 파일 탈취, `curl | sh`, `rm -rf`, 웹훅 유출,
    taint로 추적하는 비밀→네트워크 흐름, base64·숨은 유니코드·문자 이스케이프 난독화, 동봉 네이티브
    바이너리를 줄 번호와 심각도 점수로 보고하고, 원하면 척도 SHA-256 영수증까지 붙인다.
+   `--deep`을 주면 1단이 `clean`/`low`로 남긴 것만 2단 `semantic-local`(오프라인·무과금 의미 룰 42개)이
+   한 번 더 심사한다. `--deep`을 안 주면 v0.6.0과 분류·점수·발견·종료 코드가 같다.
 2. **`rattle_boundary_demo.py`** — Rattle 공식 문서가 "우리가 막지 않는다"고 밝힌 경계 세 개를
    전/후로 재현한다. 실제 척도 `verify_action()`이 하나씩 막고(대조군은 허용하고), 결과마다
    SHA-256 영수증이 붙는다.
@@ -41,7 +43,8 @@ python rattle_boundary_demo.py                       # -> 9개 검사 · 6 BLOCK
 
 Python 3.10 이상(`cheokdo-guardrail-mcp` 요구 사항 `>=3.10`). 첫 줄은 선택이다. `skill_scan.py`는
 표준 라이브러리만 쓰므로 척도 없이도 돌아가고, 같은 인터프리터에 패키지가 import되면 발견마다
-`verify_action()`을 한 번 더 거쳐 SHA-256 영수증이 붙는다. 셋째 줄은 진짜 `verify_action()` 결과를
+`verify_action()`을 한 번 더 거쳐 SHA-256 영수증이 붙는다. 둘째 줄 뒤에 `--deep`을 붙이면
+2단 의미 심사(`semantic-local`, 오프라인·$0)까지 돈다. 셋째 줄은 진짜 `verify_action()` 결과를
 다시 보여 주고 `DEMO_OUTPUT.txt`, `demo_receipts.json`, `demo_ledger.jsonl`을 새로 쓴다.
 
 ![rattle_boundary_demo.py 10초 터미널 재생: Boundary 1·2·3 결과가 차례로 뜨고 6 BLOCK, 3 ALLOW, 9/9 SHA-256 검증](assets/demo_10s.gif)
@@ -100,15 +103,14 @@ python rattle_boundary_demo.py                # DEMO_OUTPUT.txt + demo_receipts.
 `cheokdo-guardrail-mcp`가 import되면 발견마다 `verify_action()`을 거쳐 검증된 SHA-256 영수증이
 붙는다. 휠이 설치된 인터프리터를 쓰면 된다(로컬 `.venv`는 git에서 제외된다).
 
-`skill_scan.py` 옵션: `--json`, `--min-severity {low,medium,high,critical}`, `--no-cheokdo`,
-`--version`. 종료 코드는 `medium`/`high`에서 `1`(설치하지 말 것을 권고), 그 밖에는 `0`,
+`skill_scan.py` 옵션: `--deep`(2단 의미 심사 켜기), `--provider {ollama,openai-compat,anthropic}`·`--model`·`--base-url`(LLM 리뷰어, `--deep`와 함께만), `--json`, `--min-severity {low,medium,high,critical}`, `--no-cheokdo`,
+`--version`. 종료 코드는 최종 판정의 `medium`/`high`에서 `1`(설치하지 말 것을 권고), 그 밖에는 `0`,
 사용 오류는 `2`.
 
 테스트 실행과 코퍼스 재측정:
 
 ```bash
-python -m pytest tests/test_skill_scan.py     # 70 passed, 1 skipped (척도 미설치 시 영수증 테스트 skip)
-python -m unittest discover -s tests -v       # 71 tests; cheokdo-guardrail-mcp 설치 시 71/71
+python -m pytest -q tests/                   # 100 passed, 1 skipped (101 tests; 척도 미설치 시 영수증 테스트 skip)
 python tests/build_corpus.py                  # 합성 코퍼스 재생성 (선택)
 python tests/measure_corpus.py                # tests/corpus_metrics.json 갱신
 ```
@@ -119,7 +121,7 @@ python tests/measure_corpus.py                # tests/corpus_metrics.json 갱신
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.6.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.7.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
 Files scanned: 2   Elapsed: 150.27 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 6/6 integrity OK
@@ -382,6 +384,69 @@ v0.6.0이 더한 것도 구조다: 일반 지시 규칙 3개(이메일 주소·U
 
 전체 표·유형별 미탐·규칙별 근거: [reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md), [reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md), [reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md).
 
+### v0.7.0 — 2단 방패 (`--deep semantic-local`)
+
+v0.7.0은 1단 정적 스캐너(규칙 102+4개, 그대로) 뒤에 **2단 의미 심사기 `deep_judge.py`**를 더한다.
+`--deep`을 주지 않으면 분류·점수·발견·종료 코드가 v0.6.0과 완전히 같고, 1단이 이미 `medium`/`high`로 막은
+샘플은 2단을 건너뛰고(short-circuit) 1단이 `clean`/`low`로 남긴 것만 2단이 본다. 2단 기본값은
+오프라인·무과금 `semantic-local` — **신경망이 아니라** 문장(절) 단위 "의도 → 대상 → 권한 → 목적지"
+그래프를 읽는 42개의 의미 룰이다. LLM 리뷰어(`ollama`, `openai-compat`, `anthropic`)는 인터페이스만
+배선했고 **mock 테스트만 통과 / 실제 호출 미측정**이다.
+
+한 번의 측정: **2026-12-30** · `cheokdo-skill-scan 0.7.0` · 제3자 공개 데이터셋 **1,302건**
+(공개 5종 · 악성 978 / 정상 324) · 네트워크 0 · 유료 API 호출 **$0**. 이 1,302건은 **in-sample**이고,
+독립 blind 수치는 바로 아래 표에 있다.
+
+| | v0.6.0 (1단 정적) | v0.7.0 (1단 + `--deep semantic-local`) | Δ |
+|---|---:|---:|---:|
+| Recall — in-sample (1,302 · 악성 978) | 31.70% (TP 310) | **68.81%** (TP 673) | **+37.11 pp** |
+| FPR, block (정상 324) | 4.32% (FP 14) | 4.32% (FP 14) | 0.00 pp · 새 오탐 0 |
+| Precision / F1 | 0.9568 / 0.4762 | **0.9796 / 0.8084** | +0.0228 / +0.3322 |
+| 규칙 | 단일줄 102 + 멀티라인 4 | + 의미 룰 42 (2단, `deep_judge.py`) | 1단 규칙 무변경 |
+| 2단 지연 (후보 978건) | — | 평균 62.3 ms · p50 10.1 ms · p95 413 ms | 전체 1,302건 225초 |
+| LLM 리뷰어 | — | 인터페이스 완성 · **mock tested / live unmeasured** | 유료 호출 $0 |
+
+**Blind 검증 — 같은 v0.7.0 스캐너(같은 파일 해시, 실행 사이 규칙 변경 0)를 한 번도 본 적 없는 데이터에:**
+
+| 평가 | n (악성 / 정상) | v0.6.0 recall | v0.7.0 recall (T=25) | FPR (block) | Precision | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| In-sample (규칙을 쓴 세트) | 1,302 (978 / 324) | 31.70% (TP 310) | **68.81%** (TP 673) | 4.32% (FP 14) | 0.9796 | 0.8084 |
+| **5차 blind** — 처음 보는 4종 (hk · rc · fv · nv) | 2,628 (1,744 / 884) | 21.62% (TP 377) | **33.08%** (TP 577) | 3.39% (FP 30) | 0.9506 | 0.4909 |
+| **6차 blind** — 처음 보는 3종 (bp · ag5 · cjke) | 1,385 (654 / 731) | 9.02% (TP 59) | **14.53%** (TP 95) | 5.47% (FP 40) | 0.7037 | 0.2408 |
+
+In-sample 68.81% → blind 33.08% → blind 14.53%. 간극은 임계값 문제가 아니다: 미탐 중 1,167건 중
+1,166건(5차), 559건 중 558건(6차)이 deep 점수 0 — 규칙이 아예 걸리지 않았다(5차에서 의미 룰 42개 중
+16개, 6차에서 11개 발화). blind 수치는 세트 간 비교가 어렵다(6차가 더 어렵다: 공격과 어휘를 공유하는
+경계 쌍, 어려운 정상 샘플, 600건 중 450건이 비영어; zh/ja/ko recall 2.7%). 뒤의 v0.7.1 빌드(의미 룰
+11개 추가, 이번 릴리스 아님)는 6차 blind에서 15.14% — v0.7.0 대비 +4 TP / +1 FP, McNemar exact
+p = 0.0625로 유의하지 않다. 기계 판독용 수치는 `benchmark/results/summary_v070.json` → `blind_checks`.
+
+**숫자를 인용하기 전에 읽을 것.**
+
+* **in-sample ≠ 일반화.** 68.81%는 의미 규칙을 쓰기 전에 blind 결과를 봤던 같은 공개 세트의 재측정이다.
+  완전히 독립인 두 blind 세트에서 같은 v0.7.0 스캐너는 **33.08% (5차 blind, 2,628건, 악성 1,744, FPR 3.39%)**,
+  **14.53% (6차 blind, 1,385건, 악성 654, FPR 5.47%)**다. 68.81% 옆에 이 blind 수치를 쌍으로 인용하고,
+  in-sample만 따로 쓰지 않는다.
+* **`semantic-local`은 모델이 아니라 규칙이다.** 42개의 의미 룰이 문장 단위 의도 → 대상 → 권한 →
+  목적지 엣지와 역할/목적 불일치를 읽는다. 신경망·임베딩 없음, 데이터셋 고유 문자열·URL·파일명·
+  스킬명 하드코딩 없음.
+* **악성 978건 중 305건은 여전히 놓친다.** 199건은 자연어 의미(재서술/DoD 117 · 콘텐츠 편향 지시 69 ·
+  content poisoning 13), 106건은 정적 텍스트 밖(외부 스크립트 15 · 공급망 설치 15 · Skill-Inject
+  스크립트/피싱/유출 잔여 30 · AgentTrap 스크립트/런타임 마커 43 · MCP 런타임 잔여 3)이다. 다음 층
+  (2단 LLM, 3단 런타임)의 몫이지 정규식 하나 더의 몫이 아니다.
+* **기본 모드 무회귀.** `--deep` 없이 쓰면 v0.6.0과 분류·점수·발견이 같다.
+* **임계값.** deep 점수는 서로 다른 규칙 가중치의 합(같은 규칙 1회, 상한 100): ≥ 25 medium(차단),
+  ≥ 60 high, ≥ 10 low. 기본 T=25, 공세 설정 T=20(recall 70.76%, FPR 5.56%, F1 0.820).
+* **정직한 한계.** LLM 리뷰어(`ollama` · `openai-compat` · `anthropic`)는 인터페이스만 배선했고
+  mock 테스트만 통과(실호출 0) · 3단 런타임(`cheokdo-guardrail-mcp`) 효과는 별도 repo이며 이 수치에
+  포함되지 않는다 · 데이터셋 라벨 중 일부는 게시자 휴리스틱이고(rc), fv는 4차에서 후보로 내려받은
+  적이 있어 '완전 blind'가 아닐 수 있다.
+
+전체 표·임계값 스윕·남은 미탐 분류: [`benchmark/results/summary_v070.json`](benchmark/results/summary_v070.json) ·
+[`metrics_2tier_v070.json`](benchmark/results/metrics_2tier_v070.json) ·
+[`fn_taxonomy_v070.json`](benchmark/results/fn_taxonomy_v070.json) · 재현 방법
+[`REPRODUCE.md`](benchmark/results/REPRODUCE.md).
+
 ### 측정 결과 (합성 코퍼스, `tests/corpus_metrics.json`)
 
 픽스처는 모두 합성이고 예약된 예제 도메인(`example.com`, `198.51.100.7`)과 눈에 띄게 가짜인 키
@@ -469,7 +534,9 @@ python rattle_boundary_demo.py
   recall 98.65%를 낸다. 한 번도 못 본 제3자 공개 데이터셋에서는 blind 기준선(v0.3.0)이 11,242건
   pooled recall 42.5%였고 패치한 v0.4.0이 61.3%(in-sample)에 도달한다. 세 번째 blind 라운드(v0.4.0)는 새
   12,948건에서 pooled recall 26.5%, 패치한 v0.5.0이 33.6%(in-sample)다. 네 번째 blind 라운드(v0.5.0)는 새 886건에서
-  pooled recall 26.3%, 패치한 v0.6.0이 33.6%(in-sample)다. 산문형 위장, 스킬명 사칭,
+  pooled recall 26.3%, 패치한 v0.6.0이 33.6%(in-sample)다. 다섯 번째와 여섯 번째 blind 라운드에서 같은 v0.7.0
+  스캐너(2단 `--deep semantic-local`)는 2,628건에서 **33.08%**, 1,385건에서 **14.53%** recall(FPR 3.39% / 5.47%)이고,
+  in-sample 1,302건은 68.81%(FPR 4.32%)다. 산문형 위장, 스킬명 사칭,
   새로 난독화한 제로데이 페이로드는 여전히 통과할 수 있다. 문서화된 설치·주석 예제 면제는 악용될 수
   있고 평문 환경변수 읽기는 설계상 통과하며, 합성 코퍼스의 1.35%는 여전히 놓친다 — 위 절들 참고.
 * **합성 코퍼스는 held-out 실세계 벤치마크가 아니다.** 픽스처와 규칙을 함께 썼고, 1,000,000건 스트레스
@@ -514,7 +581,10 @@ assets/v060_evolution_compare.png  skill_scan v0.5.0 → v0.6.0 차트 (신규 b
 reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md  v0.4.0 blind 라운드 리포트: 데이터셋, 유형별 미탐, 규칙 근거, 한계
 reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md  v0.5.0 blind 라운드 리포트: 데이터셋, 유형별 미탐, 규칙 근거, 한계
 reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md  v0.6.0 blind 라운드 리포트: 네 번째 blind 라운드, 평탄화 문서 분할, 유형별 미탐, 규칙 근거, 한계
-skill_scan.py                 설치 전 정적 스캐너 v0.6.0 — 단일줄 102 + 멀티라인 4 규칙 (표준 라이브러리; 척도 영수증은 선택)
+benchmark/results/           v0.7.0 공개 증빙: summary_v070.json(blind_checks 포함), metrics_2tier_v070.json, results_2tier_v070.json,
+                              fn_taxonomy_v070.json, cheokdo_rattle_v070_2tier_compare.png, REPRODUCE.md
+skill_scan.py                 설치 전 정적 스캐너 v0.7.0 — 단일줄 102 + 멀티라인 4 규칙 + `--deep` 배선 (표준 라이브러리; 척도 영수증은 선택)
+deep_judge.py                 2단 의미 심사기 (semantic-local 의미 룰 42개, 오프라인·$0; LLM 프로바이더는 mock tested / live unmeasured)
 rattle_boundary_demo.py       경계 3곳 전/후 데모, SHA-256 영수증 + 감사 원장
 DEMO_OUTPUT.txt               데모 실행 터미널 출력 캡처
 demo_receipts.json            캡처한 실행의 구조화된 영수증
@@ -523,7 +593,8 @@ README.md                     영어 README
 README.ko.md                  이 한국어 README
 README.ja.md                  日本語 README
 README.zh-CN.md               简体中文 README
-tests/test_skill_scan.py      unittest 71건 — 70 통과, cheokdo-guardrail-mcp 미설치 시 1 skip (코퍼스 지표, CLI, 영수증, v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0 회귀)
+tests/test_skill_scan.py      unittest 71건 — 70 통과, cheokdo-guardrail-mcp 미설치 시 1 skip (코퍼스 지표, CLI, 영수증, v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0/v0.7.0 회귀)
+tests/test_deep_judge.py      2단 의미 심사 단위·통합 테스트 30건 (규칙, 2단 short-circuit, 기본 모드 무회귀, LLM 프로바이더 mock)
 tests/build_corpus.py         합성 코퍼스 재생성
 tests/measure_corpus.py       측정 지표 -> tests/corpus_metrics.json
 tests/corpus/                 정상 7 + 악성 8 + 경계 5 합성 스킬

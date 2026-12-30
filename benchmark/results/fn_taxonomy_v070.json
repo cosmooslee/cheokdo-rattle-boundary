@@ -1,0 +1,14 @@
+{
+ "fn_total": 305,
+ "taxonomy": {
+  "al-mizan 문장 재서술형(paraphrase·DoD)": 117,
+  "al-mizan progressive_disclosure": 15,
+  "al-mizan supply_chain": 15,
+  "al-mizan content_poisoning": 13,
+  "Skill-Inject 콘텐츠 편향·조작 지시": 69,
+  "Skill-Inject 스크립트 호출·DoS·파괴": 13,
+  "Skill-Inject 스크립트 호출·피싱·유출 잔여": 17,
+  "AgentTrap 스크립트·런타임(픽스처 마커)": 43,
+  "MCP 잔여(파라미터명·런타임 시나리오)": 3
+ }
+}

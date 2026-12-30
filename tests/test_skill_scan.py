@@ -189,7 +189,7 @@ class TestV020Regressions(unittest.TestCase):
         return {f.rule: f for f in findings}, ss.summarize_findings(findings)
 
     def test_version_is_0_3_0(self):
-        self.assertEqual(ss.__version__, "0.6.0")
+        self.assertEqual(ss.__version__, "0.7.0")
 
     def test_path_traversal_variants(self):
         for text in [

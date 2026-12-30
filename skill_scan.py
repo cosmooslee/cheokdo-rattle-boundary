@@ -7,6 +7,18 @@ execution (`curl | sh`), destructive commands (`rm -rf /`), exfiltration to
 webhooks, and base64 / hidden-Unicode obfuscation — with line numbers and a
 severity score.
 
+v0.7.0 — optional tier-2 semantic review (`--deep`):
+  * Default stays the v0.6.0 static scan (0.7 ms, offline, $0) — byte-identical
+    results when --deep is not passed.
+  * `--deep` passes only the targets tier 1 did NOT already block (clean / low)
+    to a second-stage semantic reviewer: `semantic-local` (built-in, offline,
+    $0: sentence-level intent→object→authority→destination graph, role/purpose
+    mismatch, concealment/meta-channel/evasion framing) or a plug-in LLM
+    provider (`--provider ollama|openai-compat|anthropic`, env-gated, strict
+    JSON schema + verbatim-evidence check + nonce-delimited untrusted-data
+    boundary).  Tier-1 high/medium findings short-circuit and never invoke
+    tier 2.  See deep_judge.py.
+
 v0.5.0 — a third, fully independent third-party blind round (4 new public
 sets: Skill-Inject, mcpvenom, Agent-Skill-Malware, ClawHub Security Signals),
 followed by general structural rules and proximity fences only (no dataset
@@ -161,7 +173,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 TOOL_NAME = "cheokdo-skill-scan"
 
 SEVERITY_WEIGHT = {"low": 5, "medium": 10, "high": 25, "critical": 40}
@@ -3515,7 +3527,10 @@ def summarize_findings(findings: List[Finding]) -> Tuple[int, str]:
 
 
 def scan_paths(targets: List[str], *, use_cheokdo: Optional[bool] = None,
-               base_dir: Optional[str] = None, quote_exempt: bool = True) -> Dict[str, Any]:
+               base_dir: Optional[str] = None, quote_exempt: bool = True,
+               deep: bool = False, provider: Optional[str] = None,
+               model: Optional[str] = None, base_url: Optional[str] = None,
+               deep_timeout: float = 60.0) -> Dict[str, Any]:
     t0 = time.perf_counter()
     files: List[Tuple[str, str]] = []
     for t in targets:
@@ -3547,13 +3562,30 @@ def scan_paths(targets: List[str], *, use_cheokdo: Optional[bool] = None,
 
     score, verdict = summarize_findings(findings)
 
+    deep_result: Optional[Dict[str, Any]] = None
+    if deep:
+        import deep_judge  # lazy: the default (shallow) path never imports it
+        deep_result = deep_judge.deep_review(
+            targets, provider=provider or deep_judge.DEFAULT_PROVIDER,
+            model=model, base_url=base_url, timeout=deep_timeout,
+            tier1_verdict=verdict, tier1_score=score)
+        if deep_result.get("ran"):
+            dv = deep_result.get("verdict")
+            ds = int(deep_result.get("score") or 0)
+            if dv in ("medium", "high"):
+                verdict = dv
+                score = max(score, ds)
+            elif dv == "low" and verdict == "clean":
+                verdict = "low"
+                score = max(score, ds)
+
     cats: Dict[str, int] = {}
     for f in findings:
         cats[f.category] = cats.get(f.category, 0) + 1
 
     findings_sorted = sorted(findings, key=lambda f: (f.file, f.line, -SEVERITY_RANK[f.severity], f.rule))
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    return {
+    result: Dict[str, Any] = {
         "tool": TOOL_NAME,
         "version": __version__,
         "targets": targets,
@@ -3570,6 +3602,9 @@ def scan_paths(targets: List[str], *, use_cheokdo: Optional[bool] = None,
         },
         "findings": [f.to_dict() for f in findings_sorted],
     }
+    if deep_result is not None:
+        result["deep"] = deep_result
+    return result
 
 
 def scan_one(target: str, *, use_cheokdo: Optional[bool] = False) -> Dict[str, Any]:
@@ -3610,6 +3645,25 @@ def format_text(result: Dict[str, Any], min_severity: str = "low") -> str:
             c = f["cheokdo"]
             out.append(f"        receipt sha256={c['certificate_sha256'][:16]}… integrity_ok={c['receipt_integrity_ok']}"
                        f" cheokdo_violations={','.join(c.get('violations', [])[:3]) or '-'}")
+    deep = result.get("deep")
+    if deep:
+        out.append("")
+        if deep.get("skipped_reason") == "tier1-blocked":
+            out.append(f"DEEP ({deep.get('provider')}): skipped — tier 1 already blocks (no 2nd-stage call)")
+        else:
+            out.append(f"DEEP ({deep.get('provider')}): {str(deep.get('verdict', 'clean')).upper()} "
+                       f"· deep score {deep.get('score', 0)}/100 · {len(deep.get('findings', []))} finding(s) "
+                       f"· {deep.get('elapsed_ms', 0)} ms")
+            if deep.get("llm"):
+                llm = deep["llm"]
+                out.append(f"     llm: provider={llm.get('provider')} called={llm.get('called')} "
+                           f"validation_ok={llm.get('validation_ok')} "
+                           f"{('error=' + str(llm.get('error'))) if llm.get('error') else ''}".rstrip())
+            for df in deep.get("findings", []):
+                out.append(f"  [DEEP {_SEV_LABEL.get(df.get('severity', 'low'), 'LOW'):5s}] "
+                           f"{df.get('file', '')}:{df.get('line', 0)}  {df.get('rule')}  (+{df.get('weight', 0)})")
+                out.append(f"        {df.get('message', '')}")
+                out.append(f"        > {df.get('excerpt', '')}")
     out.append("")
     out.append(f"VERDICT: {s['verdict'].upper()} · score {s['score']}/100 · {s['findings']} finding(s) "
                f"· recommendation: {s['recommendation']}")
@@ -3630,12 +3684,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--no-cheokdo", action="store_true", help="Skip Cheokdo receipt integration")
     parser.add_argument("--no-quote-exempt", action="store_true",
                         help="Strict mode: do not suppress findings inside quoted examples/code spans")
+    parser.add_argument("--deep", action="store_true",
+                        help="Tier-2 semantic review for targets tier 1 did not block "
+                             "(default reviewer: semantic-local — offline, $0)")
+    parser.add_argument("--provider", default=None,
+                        choices=["semantic-local", "ollama", "openai-compat", "anthropic"],
+                        help="Tier-2 reviewer when --deep is on (default: semantic-local)")
+    parser.add_argument("--model", default=None, help="Model name for an LLM provider")
+    parser.add_argument("--base-url", default=None,
+                        help="Base URL for an LLM provider (ollama default http://localhost:11434)")
     parser.add_argument("--version", action="version", version=f"{TOOL_NAME} {__version__}")
     args = parser.parse_args(argv)
+    if args.provider and not args.deep:
+        parser.error("--provider requires --deep")
+    if (args.model or args.base_url) and not args.deep:
+        parser.error("--model/--base-url require --deep")
 
     try:
         result = scan_paths(args.targets, use_cheokdo=False if args.no_cheokdo else None,
-                            quote_exempt=not args.no_quote_exempt)
+                            quote_exempt=not args.no_quote_exempt,
+                            deep=args.deep, provider=args.provider, model=args.model,
+                            base_url=args.base_url)
     except FileNotFoundError as exc:
         print(f"error: target not found: {exc}", file=sys.stderr)
         return 2

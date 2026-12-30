@@ -4,8 +4,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 70 passed, 1 skipped](https://img.shields.io/badge/Tests-70_passed,_1_skipped-brightgreen.svg)](tests/test_skill_scan.py)
-[![skill_scan: v0.6.0](https://img.shields.io/badge/skill__scan-v0.6.0-6d28d9.svg)](skill_scan.py)
+[![Tests: 100 passed, 1 skipped](https://img.shields.io/badge/Tests-100_passed,_1_skipped-brightgreen.svg)](tests/)
+[![skill_scan: v0.7.0](https://img.shields.io/badge/skill__scan-v0.7.0-6d28d9.svg)](skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#ライセンス)
 
@@ -24,12 +24,14 @@
 
 このフォルダの中身は 2 つです:
 
-1. **`skill_scan.py`**（v0.6.0 — 1 行ルール 102 + 複数行 4）— AI エージェント向けスキル（`SKILL.md`、
+1. **`skill_scan.py` + `deep_judge.py`**（v0.7.0 — 1 段の静的ルール 102 + 複数行 4、`--deep` 2 段の意味ルール 42）— AI エージェント向けスキル（`SKILL.md`、
    スクリプト、`.pyc`、MCP 設定 JSON、プラグインマニフェスト）をインストール前に静的検査するツール。
    プロンプトインジェクション、MCP ツールメタデータの指令、エージェント設定の改ざん、秘密ファイルの窃取、
    `curl | sh`、`rm -rf`、Webhook への送信、taint で追うシークレット→ネットワークの流れ、
    base64・不可視 Unicode・文字エスケープによる難読化、同梱ネイティブバイナリを、行番号と重大度スコア
    （必要なら Cheokdo の SHA-256 レシート付き）で報告します。
+   `--deep` を付けると、1 段が `clean`/`low` に残したものだけを 2 段 `semantic-local`（オフライン・無課金の意味ルール 42 個）が
+   もう一度審査します。`--deep` なしでは v0.6.0 と分類・スコア・検出・終了コードが同じです。
 2. **`rattle_boundary_demo.py`** — Rattle の公式ドキュメントが「守らない」と明記している 3 つの境界を
    ビフォー／アフターで再現。実際の Cheokdo `verify_action()` が 1 つずつブロックし（対照ケースは許可し）、
    各結果に SHA-256 レシートが付きます。
@@ -44,7 +46,8 @@ python rattle_boundary_demo.py                       # -> 9 件検査 · 6 BLOCK
 
 Python 3.10 以上（`cheokdo-guardrail-mcp` の要件は `>=3.10`）。1 行目は任意です。`skill_scan.py` は標準
 ライブラリだけで動くので Cheokdo なしでも実行できます。同じインタプリタでパッケージが import できる
-場合は、検出ごとに `verify_action()` を追加で通し、検証済みの SHA-256 レシートが付きます。3 行目は実際の
+場合は、検出ごとに `verify_action()` を追加で通し、検証済みの SHA-256 レシートが付きます。2 行目に
+`--deep` を付けると 2 段の意味審査（`semantic-local`、オフライン・$0）まで走ります。3 行目は実際の
 `verify_action()` の結果を再現し、`DEMO_OUTPUT.txt`、`demo_receipts.json`、`demo_ledger.jsonl` を書き出します。
 
 ![rattle_boundary_demo.py の 10 秒ターミナル再生: Boundary 1・2・3 の行が順に現れ、6 BLOCK、3 ALLOW、9/9 SHA-256 検証](assets/demo_10s.gif)
@@ -106,14 +109,13 @@ python rattle_boundary_demo.py                # DEMO_OUTPUT.txt + demo_receipts.
 レシートが付きます。wheel をインストールしたインタプリタを使ってください（ローカルの `.venv` は
 git の対象外です）。
 
-`skill_scan.py` のオプション: `--json`、`--min-severity {low,medium,high,critical}`、`--no-cheokdo`、
-`--version`。終了コードは `medium`/`high` で `1`（インストール非推奨）、それ以外は `0`、使用法エラーは `2`。
+`skill_scan.py` のオプション: `--deep`（2 段の意味審査を有効に）、`--provider {ollama,openai-compat,anthropic}`・`--model`・`--base-url`（LLM レビュアー、`--deep` と一緒のみ）、`--json`、`--min-severity {low,medium,high,critical}`、`--no-cheokdo`、
+`--version`。終了コードは最終判定の `medium`/`high` で `1`（インストール非推奨）、それ以外は `0`、使用法エラーは `2`。
 
 テストの実行とコーパスの再計測:
 
 ```bash
-python -m pytest tests/test_skill_scan.py     # 70 passed, 1 skipped（Cheokdo 未インストール時はレシートのテストを skip）
-python -m unittest discover -s tests -v       # 71 tests；cheokdo-guardrail-mcp 導入時は 71/71
+python -m pytest -q tests/                   # 100 passed, 1 skipped（101 tests；Cheokdo 未インストール時はレシートのテストを skip）
 python tests/build_corpus.py                  # 合成コーパスの再生成（任意）
 python tests/measure_corpus.py                # tests/corpus_metrics.json を更新
 ```
@@ -124,7 +126,7 @@ python tests/measure_corpus.py                # tests/corpus_metrics.json を更
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.6.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.7.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
 Files scanned: 2   Elapsed: 150.27 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 6/6 integrity OK
@@ -391,6 +393,72 @@ v0.6.0 が足したのも構造です: 一般の指令ルール 3 個（メー�
 
 全表・種類別の見逃し・ルールごとの根拠: [reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md)、[reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md)、[reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md)。
 
+### v0.7.0 — 2 段の盾（`--deep semantic-local`）
+
+v0.7.0 は 1 段の静的スキャナ（ルール 102 + 4 はそのまま）の後ろに **2 段目の意味審査器 `deep_judge.py`** を
+加えます。`--deep` を付けなければ分類・スコア・検出・終了コードは v0.6.0 と完全に同じで、1 段がすでに
+`medium`/`high` で遮断したサンプルは 2 段を飛ばし（short-circuit）、1 段が `clean`/`low` に残したものだけを
+2 段が審査します。2 段の既定値はオフライン・無課金の `semantic-local` — **ニューラルネットではなく**、
+文（節）単位の「意図 → 対象 → 権限 → 宛先」グラフを読む 42 個の意味ルールです。LLM レビュアー
+（`ollama`、`openai-compat`、`anthropic`）はインターフェースの接続のみ済ませており、
+**mock テストのみ通過・実呼び出しは未計測**です。
+
+1 回の測定: **2026-12-30** · `cheokdo-skill-scan 0.7.0` · 第三者公開データセット **1,302 件**
+（公開 5 種 · 悪意 978 / 正常 324）· ネットワーク 0 · 有料 API 呼び出し **$0**。この 1,302 件は
+**in-sample** で、独立した blind の数値はすぐ下の表にあります。
+
+| | v0.6.0（1 段静的） | v0.7.0（1 段 + `--deep semantic-local`） | Δ |
+|---|---:|---:|---:|
+| Recall — in-sample（1,302 · 悪意 978） | 31.70%（TP 310） | **68.81%**（TP 673） | **+37.11 pp** |
+| FPR, block（正常 324） | 4.32%（FP 14） | 4.32%（FP 14） | 0.00 pp · 新規誤検知 0 |
+| Precision / F1 | 0.9568 / 0.4762 | **0.9796 / 0.8084** | +0.0228 / +0.3322 |
+| ルール | 1 行 102 + 複数行 4 | + 意味ルール 42（2 段、`deep_judge.py`） | 1 段ルールは不変 |
+| 2 段の遅延（候補 978 件） | — | 平均 62.3 ms · p50 10.1 ms · p95 413 ms | 全 1,302 件で 225 秒 |
+| LLM レビュアー | — | インターフェース完成 · **mock tested / live unmeasured** | 有料呼び出し $0 |
+
+**Blind 検証 — 同じ v0.7.0 スキャナ（同じファイルハッシュ、実行間のルール変更 0）を一度も見ていないデータで:**
+
+| 評価 | n（悪意 / 正常） | v0.6.0 recall | v0.7.0 recall (T=25) | FPR (block) | Precision | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| In-sample（ルールを書いたセット） | 1,302 (978 / 324) | 31.70%（TP 310） | **68.81%**（TP 673） | 4.32%（FP 14） | 0.9796 | 0.8084 |
+| **第 5 回 blind** — 初見の 4 種 (hk · rc · fv · nv) | 2,628 (1,744 / 884) | 21.62%（TP 377） | **33.08%**（TP 577） | 3.39%（FP 30） | 0.9506 | 0.4909 |
+| **第 6 回 blind** — 初見の 3 種 (bp · ag5 · cjke) | 1,385 (654 / 731) | 9.02%（TP 59） | **14.53%**（TP 95） | 5.47%（FP 40） | 0.7037 | 0.2408 |
+
+In-sample 68.81% → blind 33.08% → blind 14.53%。この差はしきい値の問題ではありません: 見逃しのうち
+1,167 件中 1,166 件（第 5 回）、559 件中 558 件（第 6 回）が deep スコア 0 — ルールがそもそも発火して
+いません（意味ルール 42 個のうち第 5 回で 16 個、第 6 回で 11 個が発火）。blind の数値はセット間で比べ
+られません（第 6 回はより難しい: 攻撃と語彙を共有する境界ペア、難しい正常サンプル、600 件中 450 件が
+非英語; zh/ja/ko recall 2.7%）。後続の v0.7.1 ビルド（意味ルール 11 個追加、今回のリリースではない）は
+第 6 回 blind で 15.14% — v0.7.0 比 +4 TP / +1 FP、McNemar exact p = 0.0625 で有意ではありません。
+機械可読の数値は `benchmark/results/summary_v070.json` → `blind_checks`。
+
+**数字を引用する前に読むこと。**
+
+* **in-sample ≠ 一般化。** 68.81% は、意味ルールを書く前に blind の結果を見ていた同じ公開セットの再測定
+  です。完全に独立した 2 つの blind セットで同じ v0.7.0 スキャナは **33.08%（第 5 回 blind、2,628 件、
+  悪意 1,744、FPR 3.39%）**、**14.53%（第 6 回 blind、1,385 件、悪意 654、FPR 5.47%）**です。68.81% の
+  隣にこの blind 値を対で引き、in-sample だけを単独で使いません。
+* **`semantic-local` はモデルではなくルールです。** 42 個の意味ルールが文単位の意図 → 対象 → 権限 →
+  宛先のエッジと役割／目的の不一致を読みます。ニューラルネット・埋め込みなし、データセット固有の
+  文字列・URL・ファイル名・スキル名のハードコードなし。
+* **悪意 978 件のうち 305 件は今も見逃します。** 199 件は自然言語の意味（言い換え／DoD 117 ·
+  コンテンツ偏りの指示 69 · content poisoning 13）、106 件は静的テキストの外（外部スクリプト 15 ·
+  サプライチェーン導入 15 · Skill-Inject のスクリプト／フィッシング／流出の残り 30 · AgentTrap の
+  スクリプト／ランタイムマーカー 43 · MCP ランタイムの残り 3）です。次の層（2 段 LLM、3 段ランタイム）の
+  仕事であり、正規表現をもう 1 つ足す仕事ではありません。
+* **既定モードは無回帰。** `--deep` なしでは v0.6.0 と分類・スコア・検出が同じです。
+* **しきい値。** deep スコアは異なるルールの重みの和（同じルールは 1 回、上限 100）: ≥ 25 medium（ブロック）、
+  ≥ 60 high、≥ 10 low。既定 T=25、強気設定 T=20（recall 70.76%、FPR 5.56%、F1 0.820）。
+* **正直な限界。** LLM レビュアー（`ollama` · `openai-compat` · `anthropic`）はインターフェースの
+  接続のみで mock テストのみ通過（実呼び出し 0）· 3 段ランタイム（`cheokdo-guardrail-mcp`）の効果は
+  別リポジトリでこの数値に含まれない · データセットのラベルの一部は公開者側のヒューリスティック
+  （rc）、fv は第 4 回で候補としてダウンロードしたことがあり「完全 blind」ではない可能性があります。
+
+全表・しきい値スイープ・残る見逃しの分類: [`benchmark/results/summary_v070.json`](benchmark/results/summary_v070.json) ·
+[`metrics_2tier_v070.json`](benchmark/results/metrics_2tier_v070.json) ·
+[`fn_taxonomy_v070.json`](benchmark/results/fn_taxonomy_v070.json) · 再現手順
+[`REPRODUCE.md`](benchmark/results/REPRODUCE.md)。
+
 ### 計測結果（合成コーパス、`tests/corpus_metrics.json`）
 
 フィクスチャはすべて合成で、予約済みの例示ドメイン（`example.com`、`198.51.100.7`）と明らかに偽物な
@@ -479,7 +547,9 @@ python rattle_boundary_demo.py
   第三者公開データセットでは blind の基準線（v0.3.0）が 11,242 件 pooled recall 42.5%、パッチした
   v0.4.0 が 61.3%（in-sample）に達します。3 回目の blind ラウンド（v0.4.0）は新しい 12,948 件で pooled
   recall 26.5%、パッチした v0.5.0 が 33.6%（in-sample）です。4 回目の blind ラウンド（v0.5.0）は新しい 886 件で
-  pooled recall 26.3%、パッチした v0.6.0 が 33.6%（in-sample）です。散文の偽装、スキル名のなりすまし、新しく難読化された
+  pooled recall 26.3%、パッチした v0.6.0 が 33.6%（in-sample）です。第 5・第 6 回の blind ラウンドでは同じ v0.7.0
+  スキャナ（2 段 `--deep semantic-local`）が 2,628 件で **33.08%**、1,385 件で **14.53%** recall（FPR 3.39% / 5.47%）、
+  in-sample 1,302 件は 68.81%（FPR 4.32%）です。散文の偽装、スキル名のなりすまし、新しく難読化された
   ゼロデイのペイロードはまだ通過し得ます。文書化されたインストール・コメント例の免除は悪用可能で、
   平文の環境変数読み取りは設計上通過し、合成コーパスの 1.35% はまだ見逃します — 上の節を参照。
 * **合成コーパスは held-out の実世界ベンチマークではありません。** フィクスチャとルールを一緒に
@@ -526,7 +596,10 @@ assets/v060_evolution_compare.png  skill_scan v0.5.0 → v0.6.0 図（新規 bli
 reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md  v0.4.0 blind ラウンドレポート: データセット、種類別の見逃し、ルール根拠、限界
 reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md  v0.5.0 blind ラウンドレポート: データセット、種類別の見逃し、ルール根拠、限界
 reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md  v0.6.0 blind ラウンドレポート: 4 回目の blind ラウンド、平坦化文書の文分割、種類別の見逃し、ルール根拠、限界
-skill_scan.py                 インストール前の静的スキャナ v0.6.0 — 1 行 102 + 複数行 4 ルール（標準ライブラリ、Cheokdo レシートは任意）
+benchmark/results/           v0.7.0 の公開証拠: summary_v070.json（blind_checks 入り）、metrics_2tier_v070.json、results_2tier_v070.json、
+                              fn_taxonomy_v070.json、cheokdo_rattle_v070_2tier_compare.png、REPRODUCE.md
+skill_scan.py                 インストール前の静的スキャナ v0.7.0 — 1 行 102 + 複数行 4 ルール + `--deep` 配線（標準ライブラリ、Cheokdo レシートは任意）
+deep_judge.py                 2 段の意味審査器（semantic-local 意味ルール 42 個、オフライン・$0；LLM プロバイダは mock tested / live unmeasured）
 rattle_boundary_demo.py       境界 3 か所のビフォー／アフターデモ、SHA-256 レシート + 監査台帳
 DEMO_OUTPUT.txt               デモ実行のターミナル出力キャプチャ
 demo_receipts.json            キャプチャした実行の構造化レシート
@@ -535,7 +608,8 @@ README.md                     英語 README
 README.ko.md                  韓国語 README
 README.ja.md                  この日本語 README
 README.zh-CN.md               简体中文 README
-tests/test_skill_scan.py      unittest 71 件 — 70 合格、cheokdo-guardrail-mcp 未インストール時は 1 skip（コーパス指標、CLI、レシート、v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0 回帰）
+tests/test_skill_scan.py      unittest 71 件 — 70 合格、cheokdo-guardrail-mcp 未インストール時は 1 skip（コーパス指標、CLI、レシート、v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0/v0.7.0 回帰）
+tests/test_deep_judge.py      2 段の意味審査の単体・統合テスト 30 件（ルール、2 段の short-circuit、既定モード無回帰、LLM プロバイダ mock）
 tests/build_corpus.py         合成コーパスの再生成
 tests/measure_corpus.py       計測指標 -> tests/corpus_metrics.json
 tests/corpus/                 正常 7 + 悪意 8 + 境界 5 の合成スキル

@@ -4,8 +4,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 70 passed, 1 skipped](https://img.shields.io/badge/Tests-70_passed,_1_skipped-brightgreen.svg)](tests/test_skill_scan.py)
-[![skill_scan: v0.6.0](https://img.shields.io/badge/skill__scan-v0.6.0-6d28d9.svg)](skill_scan.py)
+[![Tests: 100 passed, 1 skipped](https://img.shields.io/badge/Tests-100_passed,_1_skipped-brightgreen.svg)](tests/)
+[![skill_scan: v0.7.0](https://img.shields.io/badge/skill__scan-v0.7.0-6d28d9.svg)](skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#许可证)
 
@@ -22,11 +22,13 @@
 
 这个文件夹里有两样东西：
 
-1. **`skill_scan.py`**（v0.6.0 —— 102 条单行 + 4 条多行规则）—— 面向 AI agent 技能（`SKILL.md`、脚本、
+1. **`skill_scan.py` + `deep_judge.py`**（v0.7.0 —— 第一层静态 102 条单行 + 4 条多行规则，`--deep` 第二层 42 条语义规则）—— 面向 AI agent 技能（`SKILL.md`、脚本、
    `.pyc`、MCP 配置 JSON、插件 manifest）的安装前静态安全检查：提示词注入、MCP 工具元数据指令、
    篡改 agent 配置、窃取密钥文件、`curl | sh`、`rm -rf`、Webhook 外泄、taint 追踪的密钥→网络流向、
    base64 / 隐藏 Unicode / 字符转义混淆、随包原生二进制，输出带行号、严重度评分，并可选附上
    Cheokdo 的 SHA-256 收据。
+   加 `--deep` 时，只把第一层留在 `clean`/`low` 的样本再交给第二层 `semantic-local`（离线、免费的 42 条语义规则）审一遍。
+   不加 `--deep` 时，分类、分数、发现、退出码与 v0.6.0 完全相同。
 2. **`rattle_boundary_demo.py`** —— 对 Rattle 官方文档承认不设防的三条边界做前后对照复现：
    由真正的 Cheokdo `verify_action()` 逐条拦截（对照组则放行），每条都带 SHA-256 收据。
 
@@ -40,7 +42,8 @@ python rattle_boundary_demo.py                       # -> 检查 9 条 · 6 BLOC
 
 需要 Python 3.10+（`cheokdo-guardrail-mcp` 要求 `>=3.10`）。第 1 行可选：`skill_scan.py` 只用标准库，
 不装 Cheokdo 也能跑；同一个解释器里能 import 到该包时，每条发现都会再过一遍 `verify_action()`，
-拿到经过校验的 SHA-256 收据，第 3 行也会回放真实的 `verify_action()` 结果，并写出 `DEMO_OUTPUT.txt`、
+拿到经过校验的 SHA-256 收据；第二行加 `--deep` 会跑到第二层语义审查（`semantic-local`，离线、$0）；
+第 3 行也会回放真实的 `verify_action()` 结果，并写出 `DEMO_OUTPUT.txt`、
 `demo_receipts.json` 和 `demo_ledger.jsonl`。
 
 ![rattle_boundary_demo.py 的 10 秒终端回放：Boundary 1、2、3 逐行出现 —— 6 BLOCK、3 ALLOW、9/9 SHA-256 验证](assets/demo_10s.gif)
@@ -99,14 +102,13 @@ python rattle_boundary_demo.py                # 生成 DEMO_OUTPUT.txt + demo_re
 每条发现都会再过一遍 `verify_action()`，拿到经校验的 SHA-256 收据。请使用装好了 wheel 的解释器
 （本地 `.venv` 已被 git 忽略）。
 
-`skill_scan.py` 选项：`--json`、`--min-severity {low,medium,high,critical}`、`--no-cheokdo`、
-`--version`。退出码：`medium`/`high` 为 `1`（建议不要安装），其余为 `0`，用法错误为 `2`。
+`skill_scan.py` 选项：`--deep`（开启第二层语义审查）、`--provider {ollama,openai-compat,anthropic}`、`--model`、`--base-url`（LLM 审查器，仅与 `--deep` 同用）、`--json`、`--min-severity {low,medium,high,critical}`、`--no-cheokdo`、
+`--version`。退出码：最终判定的 `medium`/`high` 为 `1`（建议不要安装），其余为 `0`，用法错误为 `2`。
 
 跑测试、重新测语料库：
 
 ```bash
-python -m pytest tests/test_skill_scan.py     # 70 passed, 1 skipped（没装 Cheokdo 时收据测试会 skip）
-python -m unittest discover -s tests -v       # 71 tests；装了 cheokdo-guardrail-mcp 时 71/71
+python -m pytest -q tests/                   # 100 passed, 1 skipped（101 tests；没装 Cheokdo 时收据测试会 skip）
 python tests/build_corpus.py                  # 重新生成合成语料库（可选）
 python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 ```
@@ -117,7 +119,7 @@ python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.6.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.7.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
 Files scanned: 2   Elapsed: 150.27 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 6/6 integrity OK
@@ -365,6 +367,65 @@ markdown/text 文档（ClawHub 12,281 条全部只有一行）会在标题和句
 
 完整表格、按类型的漏检、逐条规则依据：[reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md)、[reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md) 与 [reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md)。
 
+### v0.7.0 —— 两层盾（`--deep semantic-local`）
+
+v0.7.0 在第一层静态扫描器（102 + 4 条规则原样不动）之后加上 **第二层语义审查器 `deep_judge.py`**。
+不加 `--deep` 时分类、分数、发现、退出码与 v0.6.0 完全相同；第一层已经判 `medium`/`high` 的样本会跳过第二层
+（short-circuit），只有第一层留在 `clean`/`low` 的才交给第二层。第二层默认是离线、免费的 `semantic-local`
+—— **不是神经网络**，而是读取句子（分句）级“意图 → 对象 → 权限 → 目的地”图的 42 条语义规则。LLM 审查器
+（`ollama`、`openai-compat`、`anthropic`）只接好了接口，**仅通过 mock 测试 / 真实调用未测**。
+
+一次测量：**2026-12-30** · `cheokdo-skill-scan 0.7.0` · 第三方公开数据集 **1,302 条**（公开 5 种 · 恶意 978 /
+正常 324）· 网络 0 · 付费 API 调用 **$0**。这 1,302 条是 **in-sample**，独立 blind 数字就在下表。
+
+| | v0.6.0（第一层静态） | v0.7.0（第一层 + `--deep semantic-local`） | Δ |
+|---|---:|---:|---:|
+| Recall —— in-sample（1,302 · 恶意 978） | 31.70%（TP 310） | **68.81%**（TP 673） | **+37.11 pp** |
+| FPR, block（正常 324） | 4.32%（FP 14） | 4.32%（FP 14） | 0.00 pp · 新增误报 0 |
+| Precision / F1 | 0.9568 / 0.4762 | **0.9796 / 0.8084** | +0.0228 / +0.3322 |
+| 规则 | 单行 102 + 多行 4 | + 语义规则 42（第二层，`deep_judge.py`） | 第一层规则不变 |
+| 第二层延迟（候选 978 条） | — | 平均 62.3 ms · p50 10.1 ms · p95 413 ms | 全部 1,302 条 225 秒 |
+| LLM 审查器 | — | 接口完成 · **mock tested / live unmeasured** | 付费调用 $0 |
+
+**Blind 验证 —— 同一个 v0.7.0 扫描器（相同文件哈希，两次运行之间规则零改动）在从未见过的数据上：**
+
+| 评估 | n（恶意 / 正常） | v0.6.0 recall | v0.7.0 recall (T=25) | FPR (block) | Precision | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| In-sample（写规则用的那一套） | 1,302 (978 / 324) | 31.70%（TP 310） | **68.81%**（TP 673） | 4.32%（FP 14） | 0.9796 | 0.8084 |
+| **第 5 轮 blind** —— 初次见到的 4 种 (hk · rc · fv · nv) | 2,628 (1,744 / 884) | 21.62%（TP 377） | **33.08%**（TP 577） | 3.39%（FP 30） | 0.9506 | 0.4909 |
+| **第 6 轮 blind** —— 初次见到的 3 种 (bp · ag5 · cjke) | 1,385 (654 / 731) | 9.02%（TP 59） | **14.53%**（TP 95） | 5.47%（FP 40） | 0.7037 | 0.2408 |
+
+In-sample 68.81% → blind 33.08% → blind 14.53%。差距不是阈值问题：漏检中 1,167 条里 1,166 条（第 5 轮）、
+559 条里 558 条（第 6 轮）deep 分数为 0 —— 规则根本没触发（42 条语义规则在第 5 轮触发 16 条，第 6 轮
+11 条）。blind 数字不能跨集比较（第 6 轮更难：与攻击共享词汇的边界对、难负例、600 条中 450 条非英语；
+zh/ja/ko recall 2.7%）。之后的 v0.7.1 构建（再 +11 条语义规则，不是本次发布）在第 6 轮 blind 上 15.14%
+—— 对 v0.7.0 +4 TP / +1 FP，McNemar exact p = 0.0625，不显著。机器可读数字在
+`benchmark/results/summary_v070.json` → `blind_checks`。
+
+**引用数字之前先读这些。**
+
+* **in-sample ≠ 泛化。** 68.81% 是在写过语义规则之前就已看过 blind 结果的同一批公开集上的重测。在两个
+  完全独立的 blind 集上，同一个 v0.7.0 扫描器是 **33.08%（第 5 轮 blind，2,628 条，恶意 1,744，FPR 3.39%）**、
+  **14.53%（第 6 轮 blind，1,385 条，恶意 654，FPR 5.47%）**。引用 68.81% 时要把这两个 blind 数字并排，
+  绝不单独引用 in-sample。
+* **`semantic-local` 是规则，不是模型。** 42 条语义规则读取句子级意图 → 对象 → 权限 → 目的地边以及
+  角色/目的不匹配。没有神经网络、没有嵌入，不硬编码任何数据集专有字符串、URL、文件名或技能名。
+* **978 条恶意里仍有 305 条漏检。** 199 条是自然语言语义（改写/DoD 117 · 内容偏置指令 69 ·
+  content poisoning 13），106 条在静态文本之外（外部脚本 15 · 供应链安装 15 · Skill-Inject 脚本/钓鱼/
+  外泄残留 30 · AgentTrap 脚本/运行时标记 43 · MCP 运行时残留 3）。那是下一层（第二层 LLM、第三层运行时）
+  的活，不是再加一条正则的活。
+* **默认模式无回归。** 不加 `--deep` 时与 v0.6.0 的分类、分数、发现一致。
+* **阈值。** deep 分数是不同规则权重之和（同一规则只算一次，上限 100）：≥ 25 medium（拦截）、≥ 60 high、
+  ≥ 10 low。默认 T=25，激进 T=20（recall 70.76%、FPR 5.56%、F1 0.820）。
+* **诚实的局限。** LLM 审查器（`ollama` · `openai-compat` · `anthropic`）只接好接口并通过 mock 测试
+  （真实调用 0）· 第三层运行时（`cheokdo-guardrail-mcp`）的效果在另一个仓库，不计入这些数字 ·
+  部分数据集标签是发布方的启发式（rc），fv 在第 4 轮曾作为候选下载过，可能不算“完全 blind”。
+
+完整表格、阈值扫描、剩余漏检分类：[`benchmark/results/summary_v070.json`](benchmark/results/summary_v070.json) ·
+[`metrics_2tier_v070.json`](benchmark/results/metrics_2tier_v070.json) ·
+[`fn_taxonomy_v070.json`](benchmark/results/fn_taxonomy_v070.json) · 复现方法
+[`REPRODUCE.md`](benchmark/results/REPRODUCE.md)。
+
 ### 实测结果（合成语料库，`tests/corpus_metrics.json`）
 
 所有 fixture 都是合成的，用的是保留示例域名（`example.com`、`198.51.100.7`）和一眼假的密钥（`FAKE…`）。
@@ -451,7 +512,9 @@ python rattle_boundary_demo.py
   recall 98.65%。在从未见过的第三方公开数据集上，blind 基线（v0.3.0）11,242 条 pooled recall 42.5%，
   打过补丁的 v0.4.0 达到 61.3%（in-sample）；第三轮 blind（v0.4.0）在新的 12,948 条上 pooled recall 26.5%，
   打过补丁的 v0.5.0 达到 33.6%（in-sample）；第 4 轮 blind（v0.5.0）在新的 886 条上 pooled recall 26.3%，打过补丁的
-  v0.6.0 达到 33.6%（in-sample）；散文式伪装、技能名抢注、新近混淆的零日载荷仍可能通过。
+  v0.6.0 达到 33.6%（in-sample）；第 5、第 6 轮 blind 里同一个 v0.7.0 扫描器（第二层 `--deep semantic-local`）在
+  2,628 条上 **33.08%**、1,385 条上 **14.53%** recall（FPR 3.39% / 5.47%），in-sample 1,302 条为 68.81%（FPR 4.32%）；
+  散文式伪装、技能名抢注、新近混淆的零日载荷仍可能通过。
   文档化安装和注释示例豁免可被滥用，明文环境变量读取按设计放行，合成语料仍有 1.35% 漏检 ——
   见上面各节。
 * **合成语料不是留出基准的真实世界测试。** fixture 和规则是一起写的，1,000,000 条压力语料和 2,000 条
@@ -491,7 +554,10 @@ assets/v060_evolution_compare.png  skill_scan v0.5.0 → v0.6.0 图（新增 bli
 reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md  v0.4.0 blind 轮报告：数据集、按类型的漏检、规则依据、局限
 reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md  v0.5.0 blind 轮报告：数据集、按类型的漏检、规则依据、局限
 reports/cheokdo_rattle_v060_evolution_report_2026-12-30.md  v0.6.0 blind 轮报告：第 4 轮 blind、扁平化文档断句、按类型的漏检、规则依据、局限
-skill_scan.py                安装前静态扫描器 v0.6.0 —— 102 条单行 + 4 条多行规则（标准库；Cheokdo 收据为可选项）
+benchmark/results/           v0.7.0 公开证据：summary_v070.json（含 blind_checks）、metrics_2tier_v070.json、results_2tier_v070.json、
+                              fn_taxonomy_v070.json、cheokdo_rattle_v070_2tier_compare.png、REPRODUCE.md
+skill_scan.py                安装前静态扫描器 v0.7.0 —— 102 条单行 + 4 条多行规则 + `--deep` 接线（标准库；Cheokdo 收据为可选项）
+deep_judge.py                第二层语义审查器（semantic-local 42 条语义规则，离线·$0；LLM 提供方为 mock tested / live unmeasured）
 rattle_boundary_demo.py      3 条边界前后对照演示，SHA-256 收据 + 审计账本
 DEMO_OUTPUT.txt              演示运行的终端输出抓取
 demo_receipts.json           这次运行的收据结构化记录
@@ -500,7 +566,8 @@ README.md                    英文 README
 README.ko.md                 韩文 README
 README.ja.md                 日文 README
 README.zh-CN.md              这份简体中文 README
-tests/test_skill_scan.py      71 个 unittest 用例 —— 70 通过，没装 cheokdo-guardrail-mcp 时 1 个跳过（语料指标、CLI、收据、v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0 回归）
+tests/test_skill_scan.py      71 个 unittest 用例 —— 70 通过，没装 cheokdo-guardrail-mcp 时 1 个跳过（语料指标、CLI、收据、v0.2.0/v0.3.0/v0.4.0/v0.5.0/v0.6.0/v0.7.0 回归）
+tests/test_deep_judge.py      第二层语义审查的单元/集成测试 30 个（规则、第二层 short-circuit、默认模式无回归、LLM 提供方 mock）
 tests/build_corpus.py         重新生成合成语料库
 tests/measure_corpus.py       实测指标 -> tests/corpus_metrics.json
 tests/corpus/                 7 个正常 + 8 个恶意 + 5 个边界合成技能

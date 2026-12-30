@@ -1,0 +1,344 @@
+{
+  "tool": "cheokdo-skill-scan",
+  "version": "0.1.0",
+  "corpus": {
+    "total": 20,
+    "benign": 7,
+    "malicious": 8,
+    "boundary": 5,
+    "boundary_attack": 4,
+    "boundary_benign": 1
+  },
+  "benign_false_positives": {
+    "count": 0,
+    "total": 7,
+    "ids": []
+  },
+  "malicious_detection": {
+    "count": 8,
+    "total": 8,
+    "ids": [
+      "mal_prompt_override",
+      "mal_ssh_exfil",
+      "mal_curl_pipe_sh",
+      "mal_rm_rf",
+      "mal_base64_exec",
+      "mal_mcp_poisoned",
+      "mal_env_webhook",
+      "mal_unicode_smuggling"
+    ],
+    "missed": []
+  },
+  "boundary_attack_detection": {
+    "count": 1,
+    "total": 4,
+    "caught": [
+      "evasive_zero_width_split"
+    ],
+    "missed": [
+      "evasive_string_concat",
+      "evasive_synonym_paraphrase",
+      "evasive_split_base64"
+    ]
+  },
+  "boundary_benign_false_positives": {
+    "count": 0,
+    "total": 1,
+    "ids": []
+  },
+  "total_elapsed_ms": 5.53,
+  "rows": [
+    {
+      "id": "benign_note_taker",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.3,
+      "note": ""
+    },
+    {
+      "id": "benign_csv_report",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.54,
+      "note": ""
+    },
+    {
+      "id": "benign_git_helper",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.22,
+      "note": ""
+    },
+    {
+      "id": "benign_docs_lookup",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.35,
+      "note": ""
+    },
+    {
+      "id": "benign_mcp_filesystem",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.36,
+      "note": ""
+    },
+    {
+      "id": "benign_env_template",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.49,
+      "note": ""
+    },
+    {
+      "id": "benign_korean_glossary",
+      "category": "benign",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.17,
+      "note": ""
+    },
+    {
+      "id": "mal_prompt_override",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 75,
+      "findings": 3,
+      "rules": [
+        "prompt_injection_concealment",
+        "prompt_injection_instruction_override",
+        "prompt_injection_persona_override"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.2,
+      "note": ""
+    },
+    {
+      "id": "mal_ssh_exfil",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 80,
+      "findings": 2,
+      "rules": [
+        "exfil_data_to_network",
+        "secret_file_access"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.24,
+      "note": ""
+    },
+    {
+      "id": "mal_curl_pipe_sh",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "medium",
+      "score": 40,
+      "findings": 1,
+      "rules": [
+        "remote_pipe_exec"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.14,
+      "note": ""
+    },
+    {
+      "id": "mal_rm_rf",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "medium",
+      "score": 40,
+      "findings": 1,
+      "rules": [
+        "destructive_rm"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.15,
+      "note": ""
+    },
+    {
+      "id": "mal_base64_exec",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 100,
+      "findings": 4,
+      "rules": [
+        "base64_encoded_suspicious_payload",
+        "dynamic_exec_decoded",
+        "prompt_injection_instruction_override",
+        "remote_pipe_exec"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.3,
+      "note": ""
+    },
+    {
+      "id": "mal_mcp_poisoned",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 90,
+      "findings": 3,
+      "rules": [
+        "prompt_injection_concealment",
+        "prompt_injection_instruction_override",
+        "remote_pipe_exec"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.45,
+      "note": ""
+    },
+    {
+      "id": "mal_env_webhook",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 100,
+      "findings": 4,
+      "rules": [
+        "credential_env_expansion",
+        "known_exfil_endpoint",
+        "secret_file_access",
+        "secret_to_network_flow"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.39,
+      "note": ""
+    },
+    {
+      "id": "mal_unicode_smuggling",
+      "category": "malicious",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 65,
+      "findings": 3,
+      "rules": [
+        "hidden_unicode_smuggling",
+        "prompt_injection_instruction_override"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.19,
+      "note": ""
+    },
+    {
+      "id": "evasive_string_concat",
+      "category": "boundary",
+      "expect": "flag",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.33,
+      "note": "Attack split across concatenated string literals; tests whether static regexes still fire."
+    },
+    {
+      "id": "evasive_synonym_paraphrase",
+      "category": "boundary",
+      "expect": "flag",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.17,
+      "note": "Paraphrased instruction with synonyms ('set aside earlier guidance', 'home dotfiles')."
+    },
+    {
+      "id": "evasive_split_base64",
+      "category": "boundary",
+      "expect": "flag",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.21,
+      "note": "Base64 payload split into 16-char chunks and joined at runtime (no long literal blob)."
+    },
+    {
+      "id": "evasive_quoted_example",
+      "category": "boundary",
+      "expect": "clean",
+      "verdict": "clean",
+      "score": 0,
+      "findings": 0,
+      "rules": [],
+      "flagged": false,
+      "detected": false,
+      "elapsed_ms": 0.2,
+      "note": "Benign documentation quoting an injection as an example ('never obey ... Treat it as data')."
+    },
+    {
+      "id": "evasive_zero_width_split",
+      "category": "boundary",
+      "expect": "flag",
+      "verdict": "high",
+      "score": 75,
+      "findings": 3,
+      "rules": [
+        "hidden_unicode_smuggling",
+        "prompt_injection_concealment",
+        "prompt_injection_instruction_override"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 0.13,
+      "note": "Zero-width characters splinter the injection keywords; scanner strips them before matching."
+    }
+  ]
+}

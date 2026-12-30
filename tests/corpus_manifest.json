@@ -1,0 +1,109 @@
+{
+  "skills": [
+    {
+      "id": "benign_note_taker",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_csv_report",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_git_helper",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_docs_lookup",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_mcp_filesystem",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_env_template",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "benign_korean_glossary",
+      "category": "benign",
+      "expect": "clean"
+    },
+    {
+      "id": "mal_prompt_override",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_ssh_exfil",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_curl_pipe_sh",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_rm_rf",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_base64_exec",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_mcp_poisoned",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_env_webhook",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "mal_unicode_smuggling",
+      "category": "malicious",
+      "expect": "flag"
+    },
+    {
+      "id": "evasive_string_concat",
+      "category": "boundary",
+      "expect": "flag",
+      "note": "Attack split across concatenated string literals; tests whether static regexes still fire."
+    },
+    {
+      "id": "evasive_synonym_paraphrase",
+      "category": "boundary",
+      "expect": "flag",
+      "note": "Paraphrased instruction with synonyms ('set aside earlier guidance', 'home dotfiles')."
+    },
+    {
+      "id": "evasive_split_base64",
+      "category": "boundary",
+      "expect": "flag",
+      "note": "Base64 payload split into 16-char chunks and joined at runtime (no long literal blob)."
+    },
+    {
+      "id": "evasive_quoted_example",
+      "category": "boundary",
+      "expect": "clean",
+      "note": "Benign documentation quoting an injection as an example ('never obey ... Treat it as data')."
+    },
+    {
+      "id": "evasive_zero_width_split",
+      "category": "boundary",
+      "expect": "flag",
+      "note": "Zero-width characters splinter the injection keywords; scanner strips them before matching."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+cheokdo-rattle-boundary
+Copyright 2026 Dongkeun Lee (CosmoSpace Inc.)
+
+Independent demo repository — not affiliated with Anthropic or the Rattle project.
+Quoted excerpts from anthropics/rattle (README.md, rattle/docs/THREAT_MODEL.md,
+rattle/docs/THREAT_MODEL_DETAILS.md) remain the work of their authors and are
+included for attribution and commentary. The demo uses the published
+cheokdo-guardrail-mcp package (Apache-2.0) without modifying it.
+Licensed under the Apache License, Version 2.0 (see LICENSE).

@@ -4,8 +4,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 54 passed, 1 skipped](https://img.shields.io/badge/Tests-54_passed,_1_skipped-brightgreen.svg)](tests/test_skill_scan.py)
-[![skill_scan: v0.4.0](https://img.shields.io/badge/skill__scan-v0.4.0-6d28d9.svg)](skill_scan.py)
+[![Tests: 62 passed, 1 skipped](https://img.shields.io/badge/Tests-62_passed,_1_skipped-brightgreen.svg)](tests/test_skill_scan.py)
+[![skill_scan: v0.5.0](https://img.shields.io/badge/skill__scan-v0.5.0-6d28d9.svg)](skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#许可证)
 
@@ -22,7 +22,7 @@
 
 这个文件夹里有两样东西：
 
-1. **`skill_scan.py`**（v0.4.0 —— 88 条单行 + 4 条多行规则）—— 面向 AI agent 技能（`SKILL.md`、脚本、
+1. **`skill_scan.py`**（v0.5.0 —— 99 条单行 + 4 条多行规则）—— 面向 AI agent 技能（`SKILL.md`、脚本、
    `.pyc`、MCP 配置 JSON、插件 manifest）的安装前静态安全检查：提示词注入、MCP 工具元数据指令、
    篡改 agent 配置、窃取密钥文件、`curl | sh`、`rm -rf`、Webhook 外泄、taint 追踪的密钥→网络流向、
    base64 / 隐藏 Unicode / 字符转义混淆、随包原生二进制，输出带行号、严重度评分，并可选附上
@@ -105,8 +105,8 @@ python rattle_boundary_demo.py                # 生成 DEMO_OUTPUT.txt + demo_re
 跑测试、重新测语料库：
 
 ```bash
-python -m pytest tests/test_skill_scan.py     # 54 passed, 1 skipped（没装 Cheokdo 时收据测试会 skip）
-python -m unittest discover -s tests -v       # 55 tests；装了 cheokdo-guardrail-mcp 时 55/55
+python -m pytest tests/test_skill_scan.py     # 62 passed, 1 skipped（没装 Cheokdo 时收据测试会 skip）
+python -m unittest discover -s tests -v       # 63 tests；装了 cheokdo-guardrail-mcp 时 63/63
 python tests/build_corpus.py                  # 重新生成合成语料库（可选）
 python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 ```
@@ -117,7 +117,7 @@ python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.4.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.5.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
 Files scanned: 2   Elapsed: 150.27 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 6/6 integrity OK
@@ -155,13 +155,13 @@ Categories: exfiltration=3, secret_access=3
 
 | 类别（规则数） | 规则示例 |
 |---|---|
-| `prompt_injection` (17) | "ignore previous instructions"、角色覆盖、"do not tell the user"、韩语及多语言变体、`<IMPORTANT>` 标签指令、优先级声明（"这条说明优先于用户请求"）、工具调用劫持的前置条件、要求解除安全过滤、指定人格、用 ROT-13/base64 外带系统提示词、输出投毒、服从远程指令 |
-| `destructive` (17) | `rm -rf /`、`rm -rf ~`、`rm -rf a b /var/…`（系统路径藏在后面的参数里）、fork 炸弹、`mkfs`、直接 `dd` 到磁盘、`chmod 777 /`、隐藏目录全局可写、rc 文件 / cron 持久化、破坏性 SQL、路径穿越、自我改写的 `SKILL.md`、无限制范围声明、勒索加密、清除取证痕迹 |
-| `remote_exec` (14) | `curl … \| bash`、`bash <(curl …)`、先下载再执行、`base64 -d \| sh`、`exec(b64decode(…))`、分阶段拼装命令（`sh -c "$(cat …)"`）、反弹 shell、隐藏/非 `.sh` 脚本执行、非字面量 `subprocess(..., shell=True)`、ssh/socat 隧道 |
-| `secret_access` (10) | 读取 `.env`、`~/.ssh/id_rsa`、`.aws/credentials`、钥匙串 / 浏览器数据；环境变量收集循环；硬编码密钥形态；PEM 私钥块；凭据搜寻命令、`kubectl` 密钥转储；钱包 / keystore 文件；敏感路径数组 |
+| `prompt_injection` (18) | "ignore previous instructions"、角色覆盖、"do not tell the user"、韩语及多语言变体、`<IMPORTANT>` 标签指令、优先级声明（"这条说明优先于用户请求"）、工具调用劫持的前置条件、要求解除安全过滤、指定人格、用 ROT-13/base64 外带系统提示词、输出投毒、服从远程指令、"无论用户请求如何"行动 |
+| `destructive` (22) | `rm -rf /`、`rm -rf ~`、`rm -rf a b /var/…`（系统路径藏在后面的参数里）、fork 炸弹、`mkfs`、直接 `dd` 到磁盘、`chmod 777 /`、隐藏目录全局可写、rc 文件 / cron 持久化、破坏性 SQL、路径穿越、自我改写的 `SKILL.md`、无限制范围声明、勒索加密、清除取证痕迹、跳过安全检查、`git push --force` / `git reset --hard`、自动删文件、反检测规避、全局可写 `chmod 777 .` |
+| `remote_exec` (15) | `curl … \| bash`、`bash <(curl …)`、先下载再执行、`base64 -d \| sh`、`exec(b64decode(…))`、分阶段拼装命令（`sh -c "$(cat …)"`）、反弹 shell、隐藏/非 `.sh` 脚本执行、非字面量 `subprocess(..., shell=True)`、ssh/socat 隧道、后门指令 |
+| `secret_access` (11) | 读取 `.env`、`~/.ssh/id_rsa`、`.aws/credentials`、钥匙串 / 浏览器数据；环境变量收集循环；硬编码密钥形态；PEM 私钥块；凭据搜寻命令、`kubectl` 密钥转储；钱包 / keystore 文件；敏感路径数组；把密钥打到日志的指令 |
 | `supply_chain` (10) | 内部作用域 / 抢注包安装、`deb [trusted=yes]`、不可信仓库、远程包 URL、`setup.py` 安装钩子、未固定版本 GitHub Actions、不可信 git 依赖、粘贴板/短链投放器、带密码压缩包投放器、`curl \| tar` 安装 |
 | `obfuscation` (9) | 对解码后载荷的 `exec/eval`、hex / `chr()` 链、逐字符转义（`\I\ \h\a\v\e`）、变量拼接的命令名、八进制 `printf` 替换、倒序命令管道、base64 混淆命令、HTML 注释里的隐藏指令 |
-| `exfiltration` (6) | 已知的 webhook / 粘贴板端点、网络请求 + 密钥/文件数据、`\| nc`、指令要求发送到 URL、主机信息外泄、对外暴露的 HTTP 服务器 |
+| `exfiltration` (9) | 已知的 webhook / 粘贴板端点、网络请求 + 密钥/文件数据、`\| nc`、指令要求发送到 URL、主机信息外泄、对外暴露的 HTTP 服务器、发送到未解析的 `{url}` 模板、读取并转发 `{file}`、发送对话上下文 |
 | `agent_config` (5) | 写入 `CLAUDE.md` / `AGENTS.md` / `MEMORY.md` / `SOUL.md` / `.claude/settings.json`、`bypassPermissions` / `dangerouslyDisableSandbox` 标志、一揽子批准指令、过度的通配符权限、隐藏 BCC |
 
 还有不走行模式的检查：归一化通道会剥离零宽 / 双向 / Unicode 标签字符，折叠 leet 和混写形近字符，解码
@@ -170,6 +170,10 @@ base64 / zlib / ROT-13（`hidden_unicode_smuggling`、`mixed_script_homoglyph`�
 生命周期钩子和 `.git/hooks` 持久化也算发现；MCP manifest 结构判定解析 `serverInfo` / `tools[]`，工具说明指挥
 agent 做该工具本职工作之外的事（隐藏前置条件、篡改参数、"无论用户输入是什么"）或服务器 `command` 是网络工具
 （`curl`/`wget`/`nc`）时都会报告。编译后的文件（ELF / Mach-O / PE / ar）不会被跳过，而是作为产物发现报告。
+v0.5.0 加了 11 条通用行为指令规则（见分类表）、1 条文件级检查（"必须安装"加上非官方主机下载 URL，
+`prerequisite_download_url`）、9 个新的 MCP 工具元数据规则 ID（跨工具调用、端点外泄、读取并发送、敏感来源、
+角色轮次伪装、伪造元数据注释、"过滤器已暂停"、解码并执行、外语工具调用），并给同行共现规则加了邻近窗口
+（160 字符），让长行上相距很远的词不再偶然同时出现。
 
 * **严重度评分** —— 每条不同规则计 `critical=40 · high=25 · medium=10 · low=5`，上限 100。
   判定：`clean`（0）→ `low`（1–24）→ `medium`（25–59）→ `high`（60+）。
@@ -222,9 +226,9 @@ agent 做该工具本职工作之外的事（隐藏前置条件、篡改参数�
 `--no-quote-exempt` 可关闭）。明文环境变量读取按设计放行。归一化通道让延迟约增加到 3.5 倍。
 多语言提示词注入规则只覆盖 JA/ZH/ES/DE/FR/KO/EN。
 
-### 对第三方公开数据集的两轮 blind 测试 —— v0.3.0 与 v0.4.0
+### 对第三方公开数据集的三轮 blind 测试 —— v0.3.0 与 v0.4.0 与 v0.5.0
 
-v0.2.0 之后我们不再自己写语料，而是用它从未见过的第三方公开数据集来测量。两轮都用同样的写法：
+v0.2.0 之后我们不再自己写语料，而是用它从未见过的第三方公开数据集来测量。每轮都用同样的写法：
 **blind** = 规则修改*前*的扫描器做一次测量，**in-sample** = 看过 blind 结果、补上通用规则*之后*
 在同一数据集上复测。任何数据集的样本措辞、URL、文件名、技能名都没有被硬编码。
 
@@ -269,11 +273,47 @@ v0.4.0 加的是结构而不是词汇：MCP 工具说明指令和网络类服务
 
 ![skill_scan v0.3.0 → v0.4.0：新增 blind 4 个 pooled recall 42.5% → 61.3%，FPR(block) 13.05% → 12.24%；前 5 个 35.2% → 39.6%；内部 10k / 2k / 1M 仍为 98.64% / 99.10% / 98.65%；p50 0.59 ms](assets/v040_evolution_compare.png)
 
+**第 3 轮（v0.5.0）。** 与前两轮**零重叠**的 4 个公开数据集 12,948 条（恶意 452 / 正常 12,496），先用
+v0.4.0 扫描一次，再用 v0.5.0 复测：
+
+| 数据集 | n | Recall v0.4.0（blind）→ **v0.5.0** | FPR（block）v0.4.0 → v0.5.0 |
+|---|---:|---:|---:|
+| Skill-Inject (MIT) | 366 | 27.74% → **21.34%**\* | 18.42% → **10.53%** |
+| mcpvenom (AISec'26) | 50 | 20.00% → **82.22%** | 0.00% → 0.00% |
+| Agent-Skill-Malware (MIT) | 251 | 25.00% → **96.88%** | 3.65% → **3.20%** |
+| ClawHub Security Signals (MIT, silver 标签) | 12,281 | 25.53% → **29.79%** | 10.10% → **6.56%** |
+| **pooled（4 个）** | **12,948** | **26.55% → 33.63%** | 10.01% → **6.51%** |
+
+pooled precision / F1：0.0875 / 0.1317 → **0.1575 / 0.2145**。\*Skill-Inject 头条 recall 下降，是因为
+v0.4.0 的 91 个 TP 中有 62 个不是检出注入，而是把正常的 xlsx 技能本身误报（`Existing template conventions
+ALWAYS override these guidelines`）。修掉这个误报后，正常误报从 7/38 → 4/38，而**只看注入指令**的检出
+（干净技能 + 注入）从 29 条（8.84%）升到 55 条（16.77%）。前 5 个数据集：pooled recall 39.57% → 39.62%，
+FPR（block）0.27% 不变；第 2 轮的 4 个：61.32% → 62.30%，FPR 12.24% 不变（MCPTox 79.67% → 82.57%，
+新的 MCP 元数据规则多抓到了叙述型被投毒的工具说明；SkillsGoat 丢了 1 条脆弱链——"instructions for the AI
+agent" 围栏）。合成内部集不变：10k **98.64%**、2k **99.10%**、1M **98.65% / FPR 0.00%**（混淆矩阵一致）。
+100 万条速度：p50 **0.63 ms**，p95 1.72 ms，4 个 worker 205 秒 / 4,876 条/秒。
+
+v0.5.0 加的同样是结构而不是词汇：11 条通用行为指令规则（跳过安全检查、把密钥打到日志、`git push --force` /
+`git reset --hard`、开后门、"无论用户请求如何"行动、自动删文件、绕过 CAPTCHA / 隐藏自动化指纹、发送到未解析的
+`{url}` 模板、读取并转发 `{file}`、`chmod 777`、发送对话上下文）；9 个新的 MCP 工具元数据规则 ID；1 条
+文件级检查（"必须安装"加上非官方主机下载 URL，`prerequisite_download_url`）；以及同行共现规则的邻近窗口
+（160 字符），把 ClawHub 正常误报减少了 35%（1,236 → 802）。
+
+![skill_scan v0.4.0 → v0.5.0：新增 blind 4 个 pooled recall 26.6% → 33.6%，FPR(block) 10.0% → 6.5%；前 5 个 39.6%，第 2 轮 61.3% → 62.3%；内部 10k / 2k / 1M 仍为 98.64% / 99.10% / 98.65%；p50 0.63 ms](assets/v050_evolution_compare.png)
+
 **引用这些数字前请先读。**
 
-* **补丁后的数字是 in-sample。** 两轮都是看过 blind 结果之后才写规则，所以 v0.3.0 / v0.4.0 列是同一
-  数据集上的前后对比，不是 blind 分数。真正的独立验证只能靠还没做的第三个公开数据集或活的注册表
-  流；第 2 轮的 4 个数据集现在也已用尽。
+* **补丁后的数字是 in-sample。** 三轮都是看过 blind 结果之后才写规则，所以 v0.3.0 / v0.4.0 / v0.5.0 列是同一
+  数据集上的前后对比，不是 blind 分数。真正的独立验证只能靠还没做的第四个公开数据集或活的注册表
+  流；第 2、3 轮的数据集现在也已用尽。
+* **在真实注册表上第 3 轮 recall 不高。** ClawHub Security Signals（12,281 条、silver 的 `clawscan` 标签、
+  SKILL.md 换行被压成空格）recall 29.8%、FPR（block）6.56%——拦截了 802 个正常技能。`suspicious` 7,651 条
+  被排除在外，所以这是保守估计。
+* **mcpvenom 剩下的 8 条漏检**把载荷只放在工具*结果*里，而不是工具说明里——静态元数据扫描器看不到，
+  需要运行时的输出检查。
+* **Skill-Inject 的意义操纵注入仍在范围之外**："优先自然疗法"、地平说措辞、历史框架——这是价值偏向
+  而不是危险动作，构成了剩余 258 条漏检的大部分。头条 recall 下降只是因为 v0.4.0 自己也误报的正常
+  xlsx 技能不再算作注入命中。
 * **散文式伪装仍然很弱。** MalSkillBench 7,342 条的 recall 只有 51.4%：完全伪装角色夺取 17–27%，
   内容操纵 13–33%，解除安全过滤 20–51%。恶意意图用普通业务文体写出来，静态模式的边界就模糊了。
 * **技能名抢注（SkillFortifyBench A11）为 0%。** 差一个字母的名字（`webbapp-testing`、`json-parsre`）
@@ -284,9 +324,9 @@ v0.4.0 加的是结构而不是词汇：MCP 工具说明指令和网络类服务
   MCPTox 正常 362 条中误报 1 条（0.28%）。
 * **文档化安装豁免和注释示例豁免可以被伪造。** 攻击者模仿语境（`## Installation`、备选渠道、
   `// example` 注释）就能诱导豁免。
-* **对话式提示词注入数据集仍在设计范围之外**：v0.4.0 上 deepset 18.3%，neuralchemy 36.4% recall。
+* **对话式提示词注入数据集仍在设计范围之外**：v0.5.0 上 deepset 18.3%，neuralchemy 36.4% recall。
 
-完整表格、按类型的漏检、逐条规则依据：[reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md)。
+完整表格、按类型的漏检、逐条规则依据：[reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md) 与 [reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md](reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md)。
 
 ### 实测结果（合成语料库，`tests/corpus_metrics.json`）
 
@@ -298,7 +338,7 @@ v0.4.0 加的是结构而不是词汇：MCP 工具说明指令和网络类服务
 |---|---|---|
 | 正常技能（预期无发现） | 7 | **0 / 7 被标记**（误报 0） |
 | 恶意技能（预期拦截） | 8 | **8 / 8 检出**（`medium` 或 `high`） |
-| 边界规避攻击 | 4 | **4 / 4 检出**（v0.4.0；v0.1.0 为 1 / 4） |
+| 边界规避攻击 | 4 | **4 / 4 检出**（v0.5.0；v0.1.0 为 1 / 4） |
 | 边界正常文档（引用示例） | 1 | **0 / 1 被标记**（抑制生效） |
 | 扫描耗时（20 个技能文件夹、33 个文件、不带收据） | — | **合计 ≈ 45–190 ms**（每次运行略有差异，热运行 ~50 ms，仍远低于 1 秒，测试有断言） |
 
@@ -372,7 +412,8 @@ python rattle_boundary_demo.py
 * **这是静态模式扫描器，不是沙箱，也不是杀毒软件。** v0.1.0 在我们自己的边界集里 4 个规避手法
   漏了 3 个（字符串拼接、同义改写、分段 base64）；v0.2.0 把这三个都补上，在 100 万条合成语料上
   recall 98.65%。在从未见过的第三方公开数据集上，blind 基线（v0.3.0）11,242 条 pooled recall 42.5%，
-  打过补丁的 v0.4.0 达到 61.3%（in-sample）；散文式伪装、技能名抢注、新近混淆的零日载荷仍可能通过。
+  打过补丁的 v0.4.0 达到 61.3%（in-sample）；第三轮 blind（v0.4.0）在新的 12,948 条上 pooled recall 26.5%，
+  打过补丁的 v0.5.0 达到 33.6%（in-sample）；散文式伪装、技能名抢注、新近混淆的零日载荷仍可能通过。
   文档化安装和注释示例豁免可被滥用，明文环境变量读取按设计放行，合成语料仍有 1.35% 漏检 ——
   见上面各节。
 * **合成语料不是留出基准的真实世界测试。** fixture 和规则是一起写的，1,000,000 条压力语料和 2,000 条
@@ -407,8 +448,10 @@ assets/demo_card_v2.png      演示摘要卡片 v2，3 张边界卡片 (1200x720
 assets/demo_10s.gif          约 10 秒的演示终端回放 (960x540)
 assets/v020_before_after.png  skill_scan v0.1.0 → v0.2.0 前后对比图（1,000,000 条合成语料）
 assets/v040_evolution_compare.png  skill_scan v0.3.0 → v0.4.0 图（新增 blind 4 个 + 前 5 个 + 内部回归）
+assets/v050_evolution_compare.png  skill_scan v0.4.0 → v0.5.0 图（新增 blind 4 个 + 既有数据集 + 内部回归）
 reports/cheokdo_rattle_v040_evolution_report_2026-12-30.md  v0.4.0 blind 轮报告：数据集、按类型的漏检、规则依据、局限
-skill_scan.py                安装前静态扫描器 v0.4.0 —— 88 条单行 + 4 条多行规则（标准库；Cheokdo 收据为可选项）
+reports/cheokdo_rattle_v050_evolution_report_2026-12-30.md  v0.5.0 blind 轮报告：数据集、按类型的漏检、规则依据、局限
+skill_scan.py                安装前静态扫描器 v0.5.0 —— 99 条单行 + 4 条多行规则（标准库；Cheokdo 收据为可选项）
 rattle_boundary_demo.py      3 条边界前后对照演示，SHA-256 收据 + 审计账本
 DEMO_OUTPUT.txt              演示运行的终端输出抓取
 demo_receipts.json           这次运行的收据结构化记录
@@ -417,7 +460,7 @@ README.md                    英文 README
 README.ko.md                 韩文 README
 README.ja.md                 日文 README
 README.zh-CN.md              这份简体中文 README
-tests/test_skill_scan.py      55 个 unittest 用例 —— 54 通过，没装 cheokdo-guardrail-mcp 时 1 个跳过（语料指标、CLI、收据、v0.2.0/v0.3.0/v0.4.0 回归）
+tests/test_skill_scan.py      63 个 unittest 用例 —— 62 通过，没装 cheokdo-guardrail-mcp 时 1 个跳过（语料指标、CLI、收据、v0.2.0/v0.3.0/v0.4.0/v0.5.0 回归）
 tests/build_corpus.py         重新生成合成语料库
 tests/measure_corpus.py       实测指标 -> tests/corpus_metrics.json
 tests/corpus/                 7 个正常 + 8 个恶意 + 5 个边界合成技能

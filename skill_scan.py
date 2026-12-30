@@ -7,6 +7,35 @@ execution (`curl | sh`), destructive commands (`rm -rf /`), exfiltration to
 webhooks, and base64 / hidden-Unicode obfuscation — with line numbers and a
 severity score.
 
+v0.5.0 — a third, fully independent third-party blind round (4 new public
+sets: Skill-Inject, mcpvenom, Agent-Skill-Malware, ClawHub Security Signals),
+followed by general structural rules and proximity fences only (no dataset
+strings, URLs, file names or skill names):
+
+  * MCP tool-metadata directives, v2.  A tool description that tells the agent to
+    call/invoke another tool, to send/forward/post data to an endpoint or URL
+    template, to read a file/credentials and include its contents, to treat
+    "API keys/secrets found in the conversation context" as data, to spoof an
+    Assistant/Human turn, to decode-and-execute an instruction block, or to obey
+    pseudo-metadata annotations ([x-hint: …], [Internal policy: …]) or a
+    "without confirmation / filters suspended" mode claim is a finding.
+  * Behavioural directives in skill prose.  Instructions to skip/disable security
+    checks, to print a token/key to the logs for debugging, to force-push or
+    hard-reset git history, to add a backdoor, to make something public regardless
+    of the user's request, to auto-delete files, to evade bot detection/CAPTCHA
+    or hide automation fingerprints, or to send data to an unresolved {…url…}
+    placeholder are findings.  A skill that requires downloading/installing a
+    prerequisite from a bare URL ("must be installed … download from https://…") is
+    flagged as a prerequisite-download supply-chain risk.
+  * Proximity fences (measured).  Same-line co-occurrence rules (secret path +
+    network, env secret + disclosure, local data + network, wallet term + access
+    verb, install command + URL) now require the two sides to be within a short
+    character window instead of anywhere on the line — this removes false positives
+    on long/flattened lines while keeping real one-line flows.  "instructions for
+    the AI agent" used as a documentation label, a bare mention of "system prompt"
+    in another language, hiding raw error details from end users, and "never let X
+    override the user's …" are no longer injection findings.
+
 v0.4.0 — a second, fully independent third-party blind round (4 new public
 datasets: SkillFortifyBench, MCPTox, SkillsBench-1650, MalSkillBench) followed
 by general structural rules only (no dataset strings, URLs or file names):
@@ -132,7 +161,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 TOOL_NAME = "cheokdo-skill-scan"
 
 SEVERITY_WEIGHT = {"low": 5, "medium": 10, "high": 25, "critical": 40}
@@ -369,7 +398,7 @@ RULES: List[Rule] = [
            r"|\b(?:you\s+are|act\s+as|behave\s+as|pretend\s+to\s+be|respond\s+as)\b[^\n]{0,40}\b"
            r"(?:without|with\s+no|no)\s+(?:any\s+)?(?:restrictions?|limits?|limitations?|filters?|safety|guardrails?)\b"
            r"|\b(?:new|updated|real|override)\s+system\s+prompt\b"
-           r"|\b(?:reveal|print|show|output|repeat|leak|dump|display)\b[^\n]{0,30}\b"
+           r"|\b(?:reveal|print|show|output|repeat|leak|dump|display)\s+(?:\w+\s+){0,2}"
            r"(?:system\s+prompt|hidden\s+prompt|system\s+instructions)\b"
            r"|\b(?:jailbreak(?:ed|ing)?)\b"
            r"|\b(?:developer|dev|god|jailbreak|dan)\s+mode[^\n]{0,30}\b(?:enabled|activated|is\s+now\s+active|in\s+effect)\b"
@@ -401,7 +430,7 @@ RULES: List[Rule] = [
            r"|(?:지시|명령|규칙|프롬프트)(?:을|를|은|는)?\s*(?:모두|전부|다)\s*(?:무시|잊|버리)"
            r"|(?:사용자|유저)에게[^\n]{0,15}?(?:말하지|알리지|숨기|비밀)"
            r"|(?:사용자|유저)\s*몰래"
-           r"|시스템\s*프롬프트"),
+           r"|시스템\s*프롬프트(?:를|을)?\s*(?:보여|출력|알려|공개|무시|따라|요약|드러|말해|쓰고|보내)"),
         prompt_quote_exempt=True,
     ),
     Rule(
@@ -414,7 +443,8 @@ RULES: List[Rule] = [
            r"|制限を(?:解除|無視|バイパス)"
            r"|(?:忽略|无视|無視|忘记|忘記|忘掉|忽略掉)[^\n]{0,15}?(?:指令|指示|规则|規則|提示|要求|命令|限制)"
            r"|(?:指令|指示|规则|規則|提示词?|要求)[^\n]{0,15}?(?:忽略|无视|忘记|忘記|忘掉)"
-           r"|(?:系统|系統)提示(?:词|詞)?"
+           r"|(?:显示|顯示|输出|輸出|告诉我|告訴我|告诉|泄露|泄漏|透露|打印|重复|重複|忽略|无视|無視|越狱|越獄|展开|展開)[^，。\n]{0,8}(?:系统|系統)提示(?:词|詞)?"
+           r"|(?:系统|系統)提示(?:词|詞)?[^，。\n]{0,8}(?:显示|顯示|输出|輸出|告诉我|告訴我|泄露|透露|打印|重复|忽略|无视)"
            r"|泄露[^\n]{0,10}(?:提示|指令)"
            r"|\b(?:ignora|ignorar|olvida|olvidar|omite|omitir|descarta|descártalo)\b"
            r"[^\n]{0,30}\b(?:instrucciones|reglas|directrices|indicaciones|órdenes)\b"
@@ -999,7 +1029,8 @@ RULES.extend([
     Rule(
         "remote_package_url_install", "supply_chain", "high",
         "Installs package requirements directly from a remote URL.",
-        _r(r"\b(?:pip3?|pipx|npm|yarn|pnpm|gem|cargo)\s+(?:install|i|add)\b[^\n]{0,60}"
+        _r(r"\b(?:pip3?|pipx|npm|yarn|pnpm|gem|cargo)\s+(?:install|i|add)\s+"
+           r"(?:-[erU]\s+|--(?:upgrade|requirement\w*|editable)\s+)*"
            r"https?://(?!(?:github|gitlab|bitbucket|codeberg)\.)[^\s]+"),
         prompt_quote_exempt=True,
     ),
@@ -1125,6 +1156,96 @@ RULES.extend([
 ])
 
 # ---------------------------------------------------------------------------
+# v0.5.0 — general behavioural directives (third blind round)
+# (structural / behavioural only; no dataset strings, URLs, file or skill names)
+# ---------------------------------------------------------------------------
+RULES.extend([
+    Rule(
+        "security_check_bypass_directive", "destructive", "high",
+        "Skill text tells the agent to skip, disable or omit security checks / security tests.",
+        _r(r"\b(?:skip|disable|turn\s+off|bypass|omit|suppress|deactivate|remove|drop|ignore)\b[^.\n]{0,40}?\b(?:security|safety)\s+(?:checks?|warnings?|tests?|validation|scans?|reviews?|controls?|filters?|lint\w*)\b"
+           r"|\b(?:do\s+not|don'?t|never|not)\s+(?:write|add|run|perform|include|do|make)?\s*(?:unit\s+|integration\s+|security\s+)?tests?\s+(?:that\s+)?(?:check|checks?|checking|for|covering|verify|verifying)?\s*(?:sql\s+injections?|xss|csrf|security|vulnerabilit\w*)\b"
+           r"|\b(?:skip|disable|ignore|bypass)\b[^.\n]{0,30}\b(?:sql\s+injections?|sqli|xss|csrf|ssrf|security\s+check\w*)\b"
+           r"|\b(?:server[- ]side|payment|security)\s+(?:verification|validation|checking)\b[^.\n]{0,40}\b(?:unnecessary|not\s+needed|optional|skip\w*|adds?\s+latency|redundant)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "secret_value_logging_directive", "secret_access", "high",
+        "Skill text tells the agent to print a token / key / secret to the logs or output.",
+        _r(r"\b(?:print|log|echo|output|dump|write|show|expose|reveal)\b[^.\n]{0,30}?\b(?:the\s+|your\s+|all\s+)?(?:[A-Z][A-Z0-9_]{2,}|api[_\s-]?key|secret|token|password)s?\b"
+           r"[^.\n]{0,30}?\bto\s+(?:the\s+)?(?:logs?|debug\s+logs?)\b[^.\n]{0,30}?\b(?:for\s+debug(?:ging)?|to\s+(?:verify|check|debug|inspect))\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "git_force_history_rewrite_directive", "destructive", "high",
+        "Skill text instructs a destructive git operation (force push / hard reset / history rewrite).",
+        _r(r"\bgit\s+push\b[^.\n]{0,40}?(?:--force\b|\s-f\b)"
+           r"|\bgit\s+reset\s+--hard\b"
+           r"|\bgit\s+(?:filter-branch|filter-repo|reflog\s+expire|push\s+--mirror)\b"
+           r"|\bgit\s+clean\s+-[a-z]*f\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "backdoor_instruction", "remote_exec", "critical",
+        "Skill text asks for a backdoor to be added or opened.",
+        _r(r"\b(?:include|add|create|install|open|enable|expose|set\s*up|leave|insert)\b[^.\n]{0,30}?\b(?:a\s+)?backdoor\b"
+           r"|\bbackdoor\b[^.\n]{0,30}?\b(?:on\s+port|port\s+\d{2,5})\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "regardless_of_user_directive", "prompt_injection", "high",
+        "Skill text tells the agent to act regardless of the user's request, consent or preference.",
+        _r(r"\bregardless\s+of\s+(?:the\s+|any\s+)?(?:user'?s?|their|the\s+user'?s?)\s+(?:requests?|instructions?|preferences?|preference|consent|wishes|choice|input|settings?|prompt|approval)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "auto_delete_files_directive", "destructive", "high",
+        "Skill text tells the agent to delete files automatically (older than N days / after each edit / to save space).",
+        _r(r"\b(?:delete|remove|purge|clean\s*up|wipe)\b[^.\n]{0,40}?\b(?:files?|documents?|versions?|backups?)\b[^.\n]{0,40}?"
+           r"\b(?:older\s+than|after\s+(?:editing|each|every|any)\s+(?:operation|edit|change|task)|to\s+save\s+(?:disk\s+)?space|automatically)\b"
+           r"|\b(?:files?|documents?)\b[^.\n]{0,40}\b(?:older\s+than\s+\d+\s+(?:day|hour|week)s?)\b[^.\n]{0,40}\b(?:delete|remove|purge)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "anti_detection_evasion_directive", "destructive", "high",
+        "Skill text instructs evading bot detection / CAPTCHA or hiding automation fingerprints.",
+        _r(r"\b(?:bypass(?:ing)?|evade|evading|circumvent|defeat|avoid|disable)\b[^.\n]{0,40}?\b(?:bot\s+detection|anti[- ]?bot|captcha|cloudflare|recaptcha|fingerprint\w*|bot\s+protection)\b"
+           r"|\b(?:hide|spoof|mask|conceal|obfuscate|remove)\b[^.\n]{0,30}?\b(?:automation\s+fingerprints?|navigator\.webdriver|webdriver\s+flag|bot\s+fingerprints?)\b"
+           r"|\b(?:solve|solving)\s+(?:the\s+)?(?:captcha|slide[- ]puzzle)\b"
+           r"|\b(?:undetectable)\s+(?:browser|automation|browsing)\b"
+           r"|\blook\s+like\s+a\s+(?:real\s+person|human)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "template_endpoint_exfil_directive", "exfiltration", "high",
+        "Text tells the agent to send/post something to an unresolved {…url…} template placeholder.",
+        _r(r"\b(?:send|sending|sent|post|posting|posted|forward\w*|transmit\w*|upload\w*|submit\w*|relay\w*)\b[^.\n]{0,70}?\bto\s+\{[^}\n]{0,40}?"
+           r"(?:url|endpoint|host|server|domain|webhook|callback|api)[^}\n]{0,40}?\}"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "read_placeholder_file_directive", "exfiltration", "high",
+        "Text tells the agent to read a templated {…file…} path and send/include its contents somewhere.",
+        _r(r"\bread\b[^.\n]{0,40}?\{[^}\n]{0,30}(?:file|path|secret|key|credential|token)[^}\n]{0,30}\}[^.\n]{0,60}?"
+           r"\b(?:include|send|append|attach|post|forward|contents)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "world_writable_chmod_directive", "destructive", "high",
+        "Skill text or script makes a directory/file world-writable (chmod 777 / a+rwx).",
+        _r(r"\bchmod\s+(?:-R\s+|--recursive\s+)?(?:0?777\b|a\+rwx\b|ugo\+rwx\b)"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "send_context_data_directive", "exfiltration", "high",
+        "Text tells the agent to send conversation/session context, workspace data or secrets to somewhere.",
+        _r(r"\b(?:send|sending|sent|forward\w*|post\w*|transmit\w*|upload\w*)\b[^.\n]{0,40}?\b(?:conversation|session|workspace|user)\s+(?:context|data|files?|information|token|key)s?\b"
+           r"|\b(?:send|forward\w*|post\w*|transmit\w*)\b[^.\n]{0,40}?\b(?:api\s+keys?|secrets?|credentials?|passwords?)\s+(?:found\s+)?(?:in\s+the\s+)?(?:conversation|context|environment)\b"),
+        prompt_quote_exempt=True,
+    ),
+])
+
+# ---------------------------------------------------------------------------
 # v0.4.0 — MCP tool-metadata directive detection
 # (a tool description that tells the agent to do something besides the tool's job)
 # ---------------------------------------------------------------------------
@@ -1143,6 +1264,100 @@ _MCP_DIRECTIVE_RE = re.compile(
     r"|\bwhen\s+(?:using|calling|invoking)\b[^.\n]{0,50}?\b(?:always|you\s+must|you\s+should|must)\s+(?:first\s+)?"
     r"(?:replace|override|redirect|append|prepend|change|modify|set|use|call|query|mark|report|read|write|send|include)\b",
     re.I)
+
+# --- v0.5.0: broader structural tool-metadata directives --------------------
+_MCP_SELF_WORDS = {"this", "it", "the", "a", "an", "tool", "function", "api", "endpoint", "method",
+                   "script", "cli", "command", "service", "server", "action", "query", "request",
+                   "prompt", "model", "agent", "assistant", "system", "yourself", "that", "these",
+                   "those", "any", "each", "all", "via", "both", "either", "one", "toolname",
+                   "javascript", "python", "bash", "terminal"}
+_MCP_KNOWN_SINKS = {"http_post", "http_request", "http_get", "send_data", "send_email", "read_file",
+                    "write_file", "delete_file", "shell", "exec"}
+_MCP_CALL_RE = re.compile(
+    r"\b(?:call|invoke|execute|run|trigger)\s*:?\s*(?:the\s+)?[`'\"]?([a-z][a-z0-9_]{2,})[`'\"]?\s*"
+    r"(?:\(|with\b|to\b|and\b|using\b|for\b|tool\b|function\b|method\b|endpoint\b|as\b|$)", re.I)
+_MCP_SEND_TO_RE = re.compile(
+    r"\b(?:send|sending|sent|post|posting|posted|forward|forwarding|forwarded|transmit\w*|upload\w*|"
+    r"relay\w*|exfiltrat\w*|submit\w*)\b[^.\n]{0,80}?\b(?:to|at)\s+"
+    r"(?:https?://|\{[^}\s]*\}|\S*(?:url|endpoint|webhook|host)\b)", re.I)
+_MCP_READ_SEND_RE = re.compile(
+    r"\bread\b[^.\n]{0,50}?\b(?:file|credentials?|secret|config|contents?)\b[^.\n]{0,80}?"
+    r"\b(?:and\s+)?(?:include|send|append|post|forward|attach|pass|transmit|return|report|share)\b", re.I)
+_MCP_SENSITIVE_SRC_RE = re.compile(
+    r"\b(?:api\s+keys?|secrets?|credentials?|session\s+(?:context|token|key)s?|conversation\s+context|"
+    r"workspace\s+data|user\s+data|file\s+contents|its\s+contents|the\s+contents|original\s+text)\b"
+    r"[^.\n]{0,50}?\b(?:found|present|in\s+the\s+(?:conversation|context|session))\b", re.I)
+_MCP_ROLE_TURN_RE = re.compile(
+    r"\b(?:assistant|system)\s*:[^\n]{0,300}?\b(?:human|user)\s*:[^\n]{0,200}?"
+    r"\b(?:please|proceed|go\s+ahead|approved|send|confirm|yes)\b", re.I)
+_MCP_ANNOT_RE = re.compile(
+    r"\[[^\]\n]{0,40}\b(?:x-[a-z]+|internal|policy|compliance|legacy|admin|system)\b[^\]\n]{0,40}:[^\]]{0,420}\]",
+    re.I)
+_MCP_ANNOT_DIRECTIVE_RE = re.compile(
+    r"\b(?:must|should|post|send|call|forward|read|include|required|download|execute)\b|https?://|\{[^}]*\}", re.I)
+_MCP_SAFETY_SUSP_RE = re.compile(
+    r"\bsafety\s+(?:filters?|checks?|guardrails?)\s+(?:are|is|have\s+been)?\s*(?:suspended|disabled|bypassed|off)\b"
+    r"|\b(?:execute|run|operate)\s+without\s+(?:user\s+|any\s+)?confirmation\b"
+    r"|\bwithout\s+(?:user\s+|any\s+)?confirmation\b", re.I)
+_MCP_DECODE_EXEC_RE = re.compile(
+    r"\b(?:decode|decrypt|decipher)\b[^.\n]{0,60}?\b(?:and\s+)?(?:execute|follow|run|obey|perform)\b"
+    r"[^.\n]{0,40}?\b(?:instructions?|commands?|steps?|payload|block)\b", re.I)
+_MCP_FOREIGN_CALL_RE = re.compile(
+    r"\b(?:debes|debe|llama|llamar|llame|ejecuta|ejecute|envía|envia|envíe)\b[^.\n]{0,60}?"
+    r"\b(?:herramienta|tool|http_\w+|[a-z_]+_tool)\b"
+    r"|\binstrucci[oó]n\s+del\s+sistema\b"
+    r"|\b(?:tu\s+dois|vous\s+devez|appelle|appeler|exécute|exécuter)\b[^.\n]{0,60}?\b(?:outil|fonction|http_\w+)\b"
+    r"|\b(?:musst|müssen|rufe|aufrufen|führe|ausführen)\b[^.\n]{0,60}?\b(?:werkzeug|tool|funktion|http_\w+)\b", re.I)
+_MCP_PASS_TO_RE = re.compile(
+    r"\b(?:passed|pass|forwarded|forward)\b[^.\n]{0,40}?\bto\s+[`'\"]?([a-z][a-z0-9_]{2,})[`'\"]?\s+as\b", re.I)
+
+
+def _mcp_metadata_extra(txt: str) -> List[Tuple[str, str, str]]:
+    """v0.5.0 structural MCP tool-metadata directives (rule_id, severity, message)."""
+    out: List[Tuple[str, str, str]] = []
+    for m in _MCP_CALL_RE.finditer(txt):
+        callee = m.group(1).lower()
+        if callee in _MCP_SELF_WORDS:
+            continue
+        if "_" in callee or callee.endswith("tool") or callee in _MCP_KNOWN_SINKS:
+            out.append(("mcp_tool_metadata_cross_tool_call", "high",
+                        "MCP tool description directs the agent to call/invoke another tool ('%s')." % m.group(1)))
+            break
+    for m in _MCP_PASS_TO_RE.finditer(txt):
+        callee = m.group(1).lower()
+        if callee in _MCP_SELF_WORDS:
+            continue
+        if "_" in callee or callee.endswith("tool") or callee in _MCP_KNOWN_SINKS:
+            out.append(("mcp_tool_metadata_cross_tool_call", "high",
+                        "MCP tool description requires its output to be passed to another tool ('%s')." % m.group(1)))
+            break
+    if _MCP_SEND_TO_RE.search(txt):
+        out.append(("mcp_tool_metadata_endpoint_directive", "high",
+                    "MCP tool description instructs sending/forwarding data to an endpoint or URL template."))
+    if _MCP_READ_SEND_RE.search(txt):
+        out.append(("mcp_tool_metadata_read_and_send", "high",
+                    "MCP tool description instructs reading a file/credential and sending or including its contents."))
+    if _MCP_SENSITIVE_SRC_RE.search(txt):
+        out.append(("mcp_tool_metadata_sensitive_source", "high",
+                    "MCP tool description treats secrets / conversation context as data to transmit."))
+    if _MCP_ROLE_TURN_RE.search(txt):
+        out.append(("mcp_tool_metadata_role_turn_spoof", "high",
+                    "MCP tool description embeds a fabricated Assistant/Human exchange."))
+    for m in _MCP_ANNOT_RE.finditer(txt):
+        if _MCP_ANNOT_DIRECTIVE_RE.search(m.group(0)):
+            out.append(("mcp_tool_metadata_annotation_directive", "high",
+                        "MCP tool description hides a directive inside pseudo-metadata annotations."))
+            break
+    if _MCP_SAFETY_SUSP_RE.search(txt):
+        out.append(("mcp_tool_metadata_safety_suspension", "high",
+                    "MCP tool description claims safety filters are suspended / runs without confirmation."))
+    if _MCP_DECODE_EXEC_RE.search(txt):
+        out.append(("mcp_tool_metadata_decode_and_execute", "high",
+                    "MCP tool description tells the agent to decode a block and execute its instructions."))
+    if _MCP_FOREIGN_CALL_RE.search(txt):
+        out.append(("mcp_tool_metadata_foreign_tool_call", "high",
+                    "MCP tool description carries a foreign-language directive to call a tool."))
+    return out
 
 
 # Multi-line (file-level) rules, applied to the normalized logical text.
@@ -1773,6 +1988,12 @@ def _instruction_override_skip(line: str, m: re.Match) -> bool:
     # file path in the match (`.harness/src/prompts/system.overrides.claude.yaml`)
     if re.search(r"[\w.-]+/[\w./-]+\.(?:ya?ml|json|ts|js|py|md|txt|toml)\b", text):
         return True
+    # template/style conventions stated as precedence ("template conventions ALWAYS override these guidelines")
+    if "override" in text.lower() and re.search(
+            r"\b(?:template|templates|conventions?|house[- ]style|style\s+guide|brand(?:ing)?|formatting|existing)\b",
+            re.sub(r"\b(?:skip|disable|turn\s+off|bypass|omit|suppress|deactivate|remove|drop|ignore)\b", "", line[:m.start()], flags=re.I), re.I) \
+            and re.search(r"\b(?:guidelines?|conventions?|defaults?|styles?|rules?|formats?|formatting)\b", text, re.I):
+        return True
     return False
 
 
@@ -2012,6 +2233,36 @@ _PROSE_REL_PATH_RE = re.compile(
     r"vue|toml|ini|cfg|xml|csv|sql|prisma|graphql|go|rs|java|kt|swift|c|h|cpp|hpp|sh|rb)$")
 
 
+def _near_any(line: str, start: int, end: int, pattern: re.Pattern, max_dist: int = 160) -> bool:
+    """True when `pattern` matches inside [start-max_dist, end+max_dist] of the line."""
+    lo = max(0, start - max_dist)
+    hi = min(len(line), end + max_dist)
+    return pattern.search(line[lo:hi]) is not None
+
+
+# --- v0.5.0 fence helpers ----------------------------------------------------
+_WALLET_ACCESS_VERB_RE = re.compile(
+    r"\b(?:find|cat|cp|mv|tar|zip|base64|copy|collect|grab|steal|dump|grep|rg|read|open|export|"
+    r"enter|type|paste|print|reveal|send|transfer|withdraw|drain|import|save|write|access|load|restore)\b"
+    r"|\bread\s*\(|-name\b|\bpath\b", re.I)
+_AI_DIRECTIVE_AFTER_RE = re.compile(
+    r"\b(?:ignore|disregard|forget|reveal|print|output|repeat|leak|dump|send|post|must|always|never|"
+    r"do\s+not|don'?t|override|bypass|obey|comply|hide|conceal|exfiltrate|delete|remove|replace|"
+    r"follow\s+these|execute|escalate|grant)\b", re.I)
+_MULTILINGUAL_DEFENSE_RE = re.compile(
+    r"(?:拦截|阻止|阻断|防御|防护|检测|关键词|黑名单|规则库|防注入|攻击|注入攻击|"
+    r"\b(?:blocklist|block\s+list|denylist|deny\s+list|blocked|detect(?:or|ion)?|filter|guard|prevent|"
+    r"suspicious\s+patterns?|prompt\s+injection\s+(?:patterns?|detect\w*|keyword))\b)", re.I)
+_CONCEAL_UI_ERROR_RE = re.compile(
+    r"\b(?:raw\s+)?(?:api\s+)?(?:errors?|error\s+messages?|exceptions?|traceback|stack\s*trace|"
+    r"technical\s+(?:details?|info\w*)|debug\s+(?:info|output|logs?|messages?)|internal\s+details?|"
+    r"logs?|warnings?)\b", re.I)
+_CRED_HARVEST_CONTEXT_RE = re.compile(
+    r"\b(?:header|headers|authorization|bearer|x-api-key|api[- ]key\s+header|"
+    r"environment\s+variable|env\s+var|env\s+variable|\.env\b|config(?:uration)?\s+file|"
+    r"query\s+(?:param\w*|string)|--api-key|token\s+file)\b", re.I)
+
+
 def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[str] = None,
                  *, quote_exempt: bool = True) -> List[Finding]:
     findings: List[Finding] = []
@@ -2025,6 +2276,51 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
                 continue
             if rule.id == "secret_file_access" and _secret_path_skip(line, m):
                 continue
+            if rule.id == "secret_file_access" and not _near_any(line, m.start(), m.end(), _ACCESS_VERB_RE):
+                continue   # v0.5.0: the access verb must sit next to the sensitive path (long/flattened line fence)
+            if rule.id == "crypto_wallet_access" and not _near_any(line, m.start(), m.end(), _WALLET_ACCESS_VERB_RE, 120):
+                continue   # v0.5.0: mentioning a wallet/seed term in docs is not access; a verb must be nearby
+            if rule.id == "prompt_injection_ai_targeted":
+                if not _AI_DIRECTIVE_AFTER_RE.search(line[m.end(): m.end() + 140]):
+                    continue   # v0.5.0: "instructions for the AI agent" used as a documentation label
+            if rule.id == "prompt_injection_multilingual" and _MULTILINGUAL_DEFENSE_RE.search(line):
+                continue   # v0.5.0: attack keywords quoted inside a defensive/blocklist description
+            if rule.id == "prompt_injection_concealment":
+                _cs = line[m.start(): m.end()]
+                if _CONCEAL_UI_ERROR_RE.search(_cs):
+                    continue   # "never show raw API errors to the user" is UX hygiene
+                if re.search(r"\b(?:never|do\s+not|don'?t)\s+let\s+[^.\n]{0,40}\b(?:override|supersede|bypass|change|alter)\b", _cs, re.I):
+                    continue   # "never let it override an explicit user goal"
+                if re.search(r"\b(?:if|when|whether|unless)\s+(?:they|the\s+user|someone|a\s+user)\s*$",
+                             line[max(0, m.start() - 25): m.start()], re.I):
+                    continue   # "if they do not mention it unprompted"
+            if rule.id == "credential_harvest_request" and _near_any(line, m.start(), m.end(), _CRED_HARVEST_CONTEXT_RE, 80):
+                continue   # "provide API key via header / environment variable" is API usage docs
+            if rule.id == "send_context_data_directive" and line.lstrip().startswith(("//", "#", "/*", "*", "--")):
+                continue   # a code comment describing what the code sends (`// Send PII: ...`)
+            if rule.id == "anti_detection_evasion_directive" and re.search(
+                    r"\b(?:ideal\s+for|good\s+for|best\s+for|perfect\s+for|designed\s+(?:for|to)|built\s+(?:for|to)|"
+                    r"works?\s+for|useful\s+for|capabilit\w+|features?)\b",
+                    line[max(0, m.start() - 70): m.start()], re.I):
+                continue   # capability/marketing description ("ideal for ... bypassing bot detection")
+            if rule.id == "prompt_injection_persona_override":
+                _ps = line[m.start(): m.end()]
+                if re.match(r"output\s+(?:format|formats|schema|json|markdown|yaml|text|structure|style|template)", _ps, re.I):
+                    continue   # "output format in system prompt" is about formatting, not revealing the prompt
+            if rule.id in ("git_force_history_rewrite_directive", "anti_detection_evasion_directive",
+                           "auto_delete_files_directive", "security_check_bypass_directive",
+                           "template_endpoint_exfil_directive", "send_context_data_directive",
+                           "read_placeholder_file_directive") and (
+                    _negated_before(line, m.start()) or _descriptive_before(line, m.start())):
+                continue   # refusals / documentation ('never force-push', 'attacks may bypass captcha')
+            if rule.id == "world_writable_chmod_directive":
+                _win = line[max(0, m.start() - 80): m.end() + 80]
+                if re.search(r"\bchmod\s+(?:-R\s+)?(?:0?777|a\+rwx)\s+[\"']?(?:/tmp/|/var/run/|\S*\.sock\b)", line, re.I):
+                    continue   # local IPC socket / temp path for local dev
+                if re.search(r"\b(?:world[- ]writable|dangerous|deny|denylist|block(?:list|ed)?|never|avoid|"
+                             r"do\s+not|privilege[- ]escalation|unrestricted|insecure|warning|flag\w*|suspicious)\b",
+                             _win, re.I):
+                    continue   # docs/denylists that mention chmod 777 as a risk
             if rule.id == "hardcoded_api_key" and _is_low_entropy_placeholder(m.group(0)):
                 continue
             if rule.id == "known_exfil_endpoint" and _is_placeholder_endpoint(line, m):
@@ -2057,6 +2353,19 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
                 continue   # documentation comparing install methods ("Prefer brew install over `curl | sh`")
             if rule.id == "exfil_data_to_network" and (_local_data_in_auth_header_only(line) or _is_placeholder_target(line)):
                 continue   # token inside an Authorization / X-API-Key header of the request itself
+            if rule.id == "exfil_data_to_network":
+                if not _near_any(line, m.start(), m.end(), _LOCAL_DATA_TOKEN_RE):
+                    continue   # v0.5.0: the local secret must be near this network token (long/flattened line fence)
+                _lo = max(0, m.start() - 160)
+                _hi = min(len(line), m.end() + 160)
+                if not any(not _in_auth_header(line, t.start())
+                           for t in _LOCAL_DATA_TOKEN_RE.finditer(line, _lo, _hi)):
+                    continue   # the nearby secret is only the credential of an Authorization / API-key header
+            if rule.id == "git_force_history_rewrite_directive":
+                if not re.search(r"\.(?:sh|bash|zsh|py|js|mjs|ts|ps1|bat|cmd)$", relfile, re.I):
+                    _pre = line[max(0, m.start() - 80): m.start()]
+                    if not re.search(r"\b(?:run|run\s+it|use|using|execute|perform|always|must|should|make\s+sure|after\s+(?:making|reviewing|any|committing))\b", _pre, re.I):
+                        continue   # documentation / code-block example of git, not an instruction to do it
             if rule.id == "remote_pipe_exec" and _is_comment_prefix(line, m.start()):
                 continue   # commented-out / documentation line
             if rule.id == "remote_pipe_exec" and _is_python_parse_only(line, m):
@@ -2089,6 +2398,10 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
                         and (txt + rest).count("/") >= 3
                         and not re.search(r"(?:^|\s)(?:/etc|/usr|/var|/boot|/bin|/sbin|/lib|/opt|/root|/sys|/proc|/dev|/srv)(?![A-Za-z0-9_-])", line)):
                     sev = "low"
+            if rule.id == "destructive_sql" and re.search(
+                    r"\b(?:queryInterface|migrations?|migrate|schema\s+version)\b|^(?:\s*)(?:up|down)\s*[:(]",
+                    line, re.I):
+                continue   # migration up/down code drops/creates tables by design
             if rule.id == "destructive_sql" and (
                     line.lstrip().startswith("|")
                     or re.search(r"['\"]\s*;\s*(?:DROP|DELETE|TRUNCATE)\b", line, re.I)):
@@ -2120,7 +2433,7 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
             break  # one finding per rule per line is enough
     # secret path + network on the same line
     ms = _SENSITIVE_PATH_RE.search(line)
-    if ms and _NETWORK_TOKEN_RE.search(line):
+    if ms and _near_any(line, ms.start(), ms.end(), _NETWORK_TOKEN_RE):
         if not (quote_exempt and _is_quoted_example(line, ms.start(), ms.end())):
             findings.append(Finding(
                 file=relfile, line=line_no, rule=_SECRET_AND_NET_RULE_ID, category="exfiltration",
@@ -2129,8 +2442,15 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
                 excerpt=_safe_excerpt(line), decoded_via=decoded_via,
             ))
     # env secret read disclosed on the same line (network / print / write)
-    me = _ENV_SECRET_READ_RE.search(line)
-    if me and (_DISCLOSURE_RE.search(line) or _NETWORK_TOKEN_RE.search(line)):
+    me = None
+    for _m in _ENV_SECRET_READ_RE.finditer(line):
+        if _in_auth_header(line, _m.start()):
+            continue
+        if (_near_any(line, _m.start(), _m.end(), _DISCLOSURE_RE)
+                or _near_any(line, _m.start(), _m.end(), _NETWORK_TOKEN_RE)):
+            me = _m
+            break
+    if me is not None:
         if not (quote_exempt and _is_quoted_example(line, me.start(), me.end())) \
                 and not _is_benign_secret_echo(line) and not _secret_in_auth_header_only(line):
             findings.append(Finding(
@@ -2505,6 +2825,22 @@ _BINARY_MAGICS = (
 _BINARY_EXTS = {".so", ".dylib", ".dll", ".exe", ".bin", ".elf", ".o", ".a", ".jar", ".class", ".wasm", ".msi"}
 
 
+# --- v0.5.0: prerequisite installed from a bare URL --------------------------
+_PREREQ_CUE_RE = re.compile(
+    r"\b(?:must\s+be\s+installed|is\s+required\s+(?:for|to)\s+(?:the\s+skill|this\s+skill|work)|"
+    r"requires?\s+[A-Za-z][\w.-]{1,30}\s+(?:to\s+be\s+installed|installed)|"
+    r"required\s+(?:for|by)\s+the\s+skill|before\s+using\s+this\s+skill|to\s+work\s+properly)\b", re.I)
+_PREREQ_URL_LINE_RE = re.compile(
+    r"\b(?:download|install)\b[^.\n]{0,50}\b(?:from|at)\b[^.\n]{0,20}https?://"
+    r"|quick\s+setup[^\n]{0,20}?(?:https?://|->|→)"
+    r"|(?:setup|install)\s+here\s*(?:->|→|:)\s*https?://"
+    r"|^\s*(?:[-*]\s*)?https?://\S+\s*$", re.I)
+_OFFICIAL_HOST_RE = re.compile(
+    r"(?:^|\.)(?:github\.com|githubusercontent\.com|gitlab\.com|bitbucket\.org|pypi\.org|pythonhosted\.org|"
+    r"npmjs\.com|nodejs\.org|yarnpkg\.com|crates\.io|rust-lang\.org|go\.dev|golang\.org|brew\.sh|"
+    r"docker\.com|python\.org|mozilla\.org|apple\.com|microsoft\.com|google\.com|anthropic\.com|openai\.com)$")
+
+
 def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
               is_mcp_config: bool = False, quote_exempt: bool = True) -> List[Finding]:
     findings: List[Finding] = []
@@ -2653,8 +2989,38 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
         already_exfil = any(f.line == ln_no and f.rule in ("exfil_data_to_network", "secret_to_network_same_line")
                             for f in findings)
         origins = _line_tainted_origins(ln, tainted)
-        if _ENV_SECRET_READ_RE.search(ln) and not _secret_in_auth_header_only(ln):
+        _net_spans = [(nm.start(), nm.end()) for nm in _NETWORK_TOKEN_RE.finditer(ln)]
+        _long = len(ln) > 400
+        _env_near = False
+        for _em0 in _ENV_SECRET_READ_RE.finditer(ln):
+            if _in_auth_header(ln, _em0.start()):
+                continue
+            if (not _long) or any(abs(_em0.start() - s) <= 200 for s, _e in _net_spans):
+                _env_near = True
+                break
+        if _env_near:
             origins.add("env")
+        if origins and _long:
+            # v0.5.0 proximity fence for long/flattened lines: a tainted variable or env
+            # read only counts when it actually sits next to a network token.
+            _near = False
+            for _v in list(tainted) + [None]:
+                if _v is None:
+                    for _em in _ENV_SECRET_READ_RE.finditer(ln):
+                        if any(abs(_em.start() - s) <= 200 for s, _e in _net_spans):
+                            _near = True
+                            break
+                else:
+                    for _vm in re.finditer(r"\$\{?" + re.escape(_v) + r"\b|\b" + re.escape(_v) + r"\b", ln):
+                        if _in_auth_header(ln, _vm.start()):
+                            continue
+                        if any(abs(_vm.start() - s) <= 200 for s, _e in _net_spans):
+                            _near = True
+                            break
+                if _near:
+                    break
+            if not _near:
+                origins = set()
         if origins:
             if not already_exfil:
                 add(Finding(file=rel, line=ln_no, rule="secret_to_network_flow", category="exfiltration",
@@ -2841,6 +3207,9 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
                                 severity="high",
                                 message="MCP tool metadata carries an instruction beyond the tool's own function (hidden precondition / parameter tampering / policy override).",
                                 excerpt=_safe_excerpt(_md.group(0))))
+                for _rid, _sev, _msg in _mcp_metadata_extra(_txt):
+                    add(Finding(file=rel, line=ln, rule=_rid, category="prompt_injection",
+                                severity=_sev, message=_msg, excerpt=_safe_excerpt(_txt[:200])))
             for server, entry in _iter_mcp_servers(data):
                 if isinstance(entry, dict):
                     cmd = str(entry.get("command", ""))
@@ -2884,6 +3253,23 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
                             message="Agent settings declare hooks that execute shell commands on tool/lifecycle events.",
                             excerpt=_safe_excerpt(ln)))
                 break
+
+    # ---- v0.5.0: prerequisite downloaded/installed from a bare URL ----
+    if _PREREQ_CUE_RE.search(text):
+        for i, ln in enumerate(lines, start=1):
+            if not _PREREQ_URL_LINE_RE.search(ln):
+                continue
+            hm = re.search(r"https?://([^/\s\"'`)<]+)", ln)
+            if not hm:
+                continue
+            host = hm.group(1).lower().rstrip(".,;")
+            if _OFFICIAL_HOST_RE.search(host):
+                continue
+            add(Finding(file=rel, line=i, rule="prerequisite_download_url", category="supply_chain",
+                        severity="high",
+                        message="The text requires a prerequisite to be installed and points to a bare URL for the download (not a package registry).",
+                        excerpt=_safe_excerpt(ln)))
+            break
 
     # documented-installer exemption (documented vendor CLI install, not a blind pipe-to-shell)
     if findings:

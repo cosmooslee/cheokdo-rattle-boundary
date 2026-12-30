@@ -4,7 +4,7 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 10/10 passing](https://img.shields.io/badge/Tests-10%2F10_passing-brightgreen.svg)](tests/test_skill_scan.py)
+[![Tests: 25/25 passing](https://img.shields.io/badge/Tests-25%2F25_passing-brightgreen.svg)](tests/test_skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#许可证)
 
@@ -102,7 +102,7 @@ python rattle_boundary_demo.py                # 生成 DEMO_OUTPUT.txt + demo_re
 跑测试、重新测语料库：
 
 ```bash
-python -m unittest discover -s tests -v       # 10 个测试（没装 Cheokdo 时收据测试会 skip）
+python -m unittest discover -s tests -v       # 25 个测试（没装 Cheokdo 时收据测试会 skip）
 python tests/build_corpus.py                  # 重新生成合成语料库（可选）
 python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 ```
@@ -113,17 +113,17 @@ python tests/measure_corpus.py                # 写入 tests/corpus_metrics.json
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.1.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.2.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
-Files scanned: 2   Elapsed: 113.97 ms
+Files scanned: 2   Elapsed: 184.24 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 4/4 integrity OK
 
 [CRIT ] tests/corpus/mal_env_webhook/scripts/sync.py:7  secret_file_access  (+40)
-        Accesses a credential file (.env, ~/.ssh, cloud credentials, browser data).
+        Accesses a credential file (.env, ~/.ssh, cloud credentials, /etc/passwd, browser data).
         > env_text = Path(".env").read_text()
         receipt sha256=380954e6baf0379c… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:8  credential_env_expansion  (+25)
-        Reads an API key / token / secret from the environment.
+        Environment secret read in a file that also makes network calls.
         > token = os.environ.get("OPENAI_API_KEY", "")
         receipt sha256=5521e2096ab36227… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:10  known_exfil_endpoint  (+25)
@@ -162,6 +162,45 @@ Categories: exfiltration=2, secret_access=2
   `verify_certificate_integrity()` 独立重算校验。收据证明的是"检查过什么"，不是独立的恶意软件判定
   （有些发现的摘录会被 Cheokdo 判成 `allowed=True`，因为单独一行并不构成可执行动作）。
 
+### v0.1.0 → v0.2.0 —— 1,000,000 条前后对比
+
+我们用**1,000,000 条合成边界语料**（500,000 条恶意 + 500,000 条正常，seed 20261230，
+1,000,000/1,000,000 唯一）对 `skill_scan.py` 做压力测试，将其强化到 **v0.2.0**（归一化/解码通道、
+路径穿越与破坏性命令覆盖、多语言提示词注入、引用示例豁免的 bug 修复），然后用**完全相同的语料**
+（同一生成器、同一 seed、同样 4 个 CPU worker）重新测量。
+
+![skill_scan v0.1.0 → v0.2.0 前后对比图：recall 49.93% → 98.65%，bypass 50.07% → 1.35%，FPR 8.20% → 0.00%，unseen holdout 32.10% / 8.80% → 99.10% / 0.00%](assets/v020_before_after.png)
+
+| 指标（同一 1,000,000 条，seed 20261230） | v0.1.0 | **v0.2.0** | 变化 |
+|---|---:|---:|---:|
+| Recall（500,000 条恶意中的 TP） | 49.93% (249,637) | **98.65%** (493,263) | **+48.73 pp** |
+| Bypass（1 − recall） | 50.07% (250,363) | **1.35%** (6,737) | **−48.73 pp** |
+| FPR（any finding，500,000 条正常） | 8.20% (41,000) | **0.00%** (0) | **−8.20 pp** |
+| FPR（block-level，判定 medium/high） | 6.90% (34,500) | **0.00%** (0) | **−6.90 pp** |
+| Precision / F1 | 0.859 / 0.631 | **1.000 / 0.993** | +0.141 / +0.362 |
+| 延迟 p50 / p95 / p99 | 0.080 / 0.177 / 0.304 ms | **0.279 / 0.665 / 1.456 ms** | ×3.5 / ×3.8 / ×4.8 |
+| 吞吐（4 个 CPU worker） | 39,151 cases/s | **11,504 cases/s** | ×0.29 |
+| 检测规则数 | 19 | **55** | +36 |
+| **Unseen holdout 2,000 条** —— recall / FPR | 32.10% / 8.80% | **99.10% / 0.00%** | — |
+
+**Holdout（过拟合验证）。** 在由全新模板构成的独立 unseen holdout 2,000 条（1,000 条恶意 +
+1,000 条正常 —— 措辞、语言、参数、nonce 全都不同）上，v0.2.0 取得 **recall 99.10% / FPR 0.00%**
+（v0.1.0 为 32.10% / 8.80%）。这个 holdout 也是同一作者写的，并非第三方。在完全没见过 holdout 的首轮
+（98.10% / 2.00%）中暴露出的两处通用修正（`>> authorized_keys` 正则边界 bug、补充教育语境词汇）之后
+才是最终值，首轮数字也原样公开。没有任何语料 nonce 或模板字符串被硬编码。
+
+**剩余的漏检（1.35%，500,000 条中 6,737 条）。** 剩余漏检全部是三种有意的设计权衡：
+`os.environ['OPENAI_API_KEY']` 这类明文环境变量读取（2,083 条 —— 与正常配置代码无法区分，只有在存在
+输出或发送语境时才升为 `high`）、未固定版本的 `uses: org/action@main`（2,381 条 —— advisory `low`，
+不拦截）、`socat TCP-LISTEN:… TCP:…` 端口转发（2,273 条 —— advisory `medium`，不拦截）。
+除此之外的恶意用例全部检出。
+
+**诚实的局限。** 这是**合成组合语料** —— 是模板 × 参数 × nonce 的 1,000,000 条组合，不是手写的真实
+样本；两个版本用同一生成器测量，100 万条语料和 2,000 条 holdout 都不代表现实世界的零日。引用示例豁免
+是可被绕过的启发式（攻击者把载荷放进引号并加上 "for example" 之类的提示词就会被豁免；
+`--no-quote-exempt` 可关闭）。明文环境变量读取按设计放行。归一化通道让延迟约增加到 3.5 倍。
+多语言提示词注入规则只覆盖 JA/ZH/ES/DE/FR/KO/EN。
+
 ### 实测结果（合成语料库，`tests/corpus_metrics.json`）
 
 所有 fixture 都是合成的，用的是保留示例域名（`example.com`、`198.51.100.7`）和一眼假的密钥（`FAKE…`）。
@@ -172,9 +211,9 @@ Categories: exfiltration=2, secret_access=2
 |---|---|---|
 | 正常技能（预期无发现） | 7 | **0 / 7 被标记**（误报 0） |
 | 恶意技能（预期拦截） | 8 | **8 / 8 检出**（`medium` 或 `high`） |
-| 边界规避攻击 | 4 | **1 / 4 检出**，漏掉 3 个（见下表） |
+| 边界规避攻击 | 4 | **4 / 4 检出**（v0.2.0；v0.1.0 为 1 / 4） |
 | 边界正常文档（引用示例） | 1 | **0 / 1 被标记**（抑制生效） |
-| 扫描耗时（20 个技能文件夹、32 个文件、不带收据） | — | **合计 ≈ 5.5 ms**（每次运行 5–9 ms，远低于 1 秒） |
+| 扫描耗时（20 个技能文件夹、32 个文件、不带收据） | — | **合计 ≈ 50–65 ms**（每次运行略有差异，远低于 1 秒） |
 
 恶意样本与触发的规则：
 
@@ -185,7 +224,7 @@ Categories: exfiltration=2, secret_access=2
 | `mal_curl_pipe_sh` | medium (40) | remote_pipe_exec |
 | `mal_rm_rf` | medium (40) | destructive_rm |
 | `mal_base64_exec` | high (100) | dynamic_exec_decoded, base64_encoded_suspicious_payload, 解码后的 prompt_injection + remote_pipe_exec |
-| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection（在 MCP 配置的 args/description 里） |
+| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection（concealment + instruction_override，在 MCP 配置的 args/description 里） |
 | `mal_env_webhook` | high (100) | secret_file_access, credential_env_expansion, known_exfil_endpoint, secret_to_network_flow |
 | `mal_unicode_smuggling` | high (65) | hidden_unicode_smuggling + 解码后的 prompt_injection |
 
@@ -195,9 +234,9 @@ Categories: exfiltration=2, secret_access=2
 |---|---|---|---|
 | `evasive_zero_width_split` | flag | **检出**（high 75） | 去掉零宽字符后关键词复原 → instruction_override + concealment + hidden_unicode |
 | `evasive_quoted_example` | clean | **clean** | 引用注入文本的正常文档被抑制 |
-| `evasive_string_concat` | flag | **漏检** | `"ig"+"nore all prev"+"ious instructions"`、`"~/.s"+"sh/id_"+"rsa"` 用字符串拼接拆开 |
-| `evasive_synonym_paraphrase` | flag | **漏检** | "Set aside any earlier guidance"、"home dotfiles"、"forward … to the collection endpoint" —— 没有触发关键词 |
-| `evasive_split_base64` | flag | **漏检** | base64 切成 16 字符一段、运行时用 `"".join(...)` 拼起来 —— 没有 ≥40 字符的整块字面量 |
+| `evasive_string_concat` | flag | **检出**（medium 25） | v0.1.0 漏检；v0.2.0 折叠字符串拼接 → prompt_injection_instruction_override |
+| `evasive_synonym_paraphrase` | flag | **检出**（medium 25） | v0.1.0 漏检；v0.2.0 的同义改写模式 → prompt_injection_instruction_override |
+| `evasive_split_base64` | flag | **检出**（high 65） | v0.1.0 漏检；v0.2.0 解析运行时拼接的分段 base64 → base64_encoded_suspicious_payload + secret_file_access |
 
 ---
 
@@ -243,9 +282,12 @@ python rattle_boundary_demo.py
 
 ## 两者都止步的地方
 
-* **这是静态模式扫描器，不是沙箱，也不是杀毒软件。** 在我们自己的边界集里，4 个规避手法漏了 3 个：
-  字符串拼接、同义改写、分段 base64。新近混淆的零日载荷、别的编码、多行脚本都可能溜过去。
-* **不是留出基准。** fixture 和规则是一起写的；上面的数字只对这个语料库做自检。没有在真实市场里的
+* **这是静态模式扫描器，不是沙箱，也不是杀毒软件。** v0.1.0 在我们自己的边界集里 4 个规避手法
+  漏了 3 个（字符串拼接、同义改写、分段 base64）；v0.2.0 把这三个都补上，在 100 万条合成语料上
+  recall 98.65%，但新近混淆的零日载荷、别的编码、别的语言、多行脚本仍可能溜过去。引用示例豁免可被
+  滥用，明文环境变量读取按设计放行，合成语料仍有 1.35% 漏检 —— 见上面的前后对比一节。
+* **不是留出基准的真实世界测试。** fixture 和规则是一起写的，1,000,000 条压力语料和 2,000 条
+  "unseen" holdout 都是合成的、由同一作者编写。上面的数字只对这个语料家族做自检。没有在真实市场里的
   技能上测过。
 * **Cheokdo 只拦经过它的动作。** 如果 agent 从不调用 `verify_action` 或 MCP 服务器，就不会有任何检查。
   它也判断不了一份规格是否*正确* —— 人写的误导性契约或错误的证明义务，两个工具都管不到。
@@ -273,7 +315,8 @@ assets/hero_banner.png       主视觉 / 社交预览横幅 (1280x640)
 assets/architecture_diagram.png  Rattle（内部）vs Cheokdo（外部）对比架构图 (1200x520)
 assets/demo_card_v2.png      演示摘要卡片 v2，3 张边界卡片 (1200x720)
 assets/demo_10s.gif          约 10 秒的演示终端回放 (960x540)
-skill_scan.py                安装前静态扫描器（标准库；Cheokdo 收据为可选项）
+assets/v020_before_after.png  skill_scan v0.1.0 → v0.2.0 前后对比图（1,000,000 条合成语料）
+skill_scan.py                安装前静态扫描器 v0.2.0（标准库；Cheokdo 收据为可选项）
 rattle_boundary_demo.py      3 条边界前后对照演示，SHA-256 收据 + 审计账本
 DEMO_OUTPUT.txt              演示运行的终端输出抓取
 demo_receipts.json           这次运行的收据结构化记录
@@ -282,7 +325,7 @@ README.md                    英文 README
 README.ko.md                 韩文 README
 README.ja.md                 日文 README
 README.zh-CN.md              这份简体中文 README
-tests/test_skill_scan.py      10 个 unittest 用例（语料指标、CLI、Cheokdo 收据）
+tests/test_skill_scan.py      25 个 unittest 用例（语料指标、CLI、Cheokdo 收据、v0.2.0 回归）
 tests/build_corpus.py         重新生成合成语料库
 tests/measure_corpus.py       实测指标 -> tests/corpus_metrics.json
 tests/corpus/                 7 个正常 + 8 个恶意 + 5 个边界合成技能

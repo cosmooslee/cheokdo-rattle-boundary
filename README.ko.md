@@ -4,7 +4,7 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 10/10 passing](https://img.shields.io/badge/Tests-10%2F10_passing-brightgreen.svg)](tests/test_skill_scan.py)
+[![Tests: 25/25 passing](https://img.shields.io/badge/Tests-25%2F25_passing-brightgreen.svg)](tests/test_skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#라이선스)
 
@@ -104,7 +104,7 @@ python rattle_boundary_demo.py                # DEMO_OUTPUT.txt + demo_receipts.
 테스트 실행과 코퍼스 재측정:
 
 ```bash
-python -m unittest discover -s tests -v       # 테스트 10개 (척도 미설치 시 영수증 테스트는 skip)
+python -m unittest discover -s tests -v       # 테스트 25개 (척도 미설치 시 영수증 테스트는 skip)
 python tests/build_corpus.py                  # 합성 코퍼스 재생성 (선택)
 python tests/measure_corpus.py                # tests/corpus_metrics.json 갱신
 ```
@@ -115,17 +115,17 @@ python tests/measure_corpus.py                # tests/corpus_metrics.json 갱신
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.1.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.2.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
-Files scanned: 2   Elapsed: 113.97 ms
+Files scanned: 2   Elapsed: 184.24 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 4/4 integrity OK
 
 [CRIT ] tests/corpus/mal_env_webhook/scripts/sync.py:7  secret_file_access  (+40)
-        Accesses a credential file (.env, ~/.ssh, cloud credentials, browser data).
+        Accesses a credential file (.env, ~/.ssh, cloud credentials, /etc/passwd, browser data).
         > env_text = Path(".env").read_text()
         receipt sha256=380954e6baf0379c… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:8  credential_env_expansion  (+25)
-        Reads an API key / token / secret from the environment.
+        Environment secret read in a file that also makes network calls.
         > token = os.environ.get("OPENAI_API_KEY", "")
         receipt sha256=5521e2096ab36227… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:10  known_exfil_endpoint  (+25)
@@ -165,6 +165,47 @@ Categories: exfiltration=2, secret_access=2
   증명할 뿐, 독립적인 악성코드 판정은 아니다(한 줄만으로는 실행 가능한 동작이 아니라서 척도가
   `allowed=True`를 돌려주는 발췌도 있다).
 
+### v0.1.0 → v0.2.0 — 1,000,000건 전/후
+
+`skill_scan.py`에 **합성 경계 코퍼스 1,000,000건**(악성 500,000 + 정상 500,000, seed 20261230,
+1,000,000/1,000,000 고유)을 퍼징해 **v0.2.0**으로 강화한 뒤(정규화·디코드 패스, 경로 이탈·파괴적 명령
+커버리지, 다국어 프롬프트 인젝션, 따옴표 예외 버그 수정), **동일한 코퍼스**로 다시 측정했다(같은 생성기,
+같은 seed, 같은 4 CPU 워커).
+
+![skill_scan v0.1.0 → v0.2.0 전/후 차트: recall 49.93% → 98.65%, bypass 50.07% → 1.35%, FPR 8.20% → 0.00%, unseen holdout 32.10% / 8.80% → 99.10% / 0.00%](assets/v020_before_after.png)
+
+| 지표 (동일 1,000,000건, seed 20261230) | v0.1.0 | **v0.2.0** | 변화 |
+|---|---:|---:|---:|
+| Recall (악성 500,000건 중 TP) | 49.93% (249,637) | **98.65%** (493,263) | **+48.73 pp** |
+| Bypass (1 − recall) | 50.07% (250,363) | **1.35%** (6,737) | **−48.73 pp** |
+| FPR (any finding, 정상 500,000건) | 8.20% (41,000) | **0.00%** (0) | **−8.20 pp** |
+| FPR (block-level, 판정 medium/high) | 6.90% (34,500) | **0.00%** (0) | **−6.90 pp** |
+| Precision / F1 | 0.859 / 0.631 | **1.000 / 0.993** | +0.141 / +0.362 |
+| 지연 p50 / p95 / p99 | 0.080 / 0.177 / 0.304 ms | **0.279 / 0.665 / 1.456 ms** | ×3.5 / ×3.8 / ×4.8 |
+| 처리량 (4 CPU 워커) | 39,151 cases/s | **11,504 cases/s** | ×0.29 |
+| 탐지 규칙 수 | 19 | **55** | +36 |
+| **Unseen holdout 2,000건** — recall / FPR | 32.10% / 8.80% | **99.10% / 0.00%** | — |
+
+**Holdout(과적합 검증).** 완전히 새 템플릿으로 만든 독립 unseen holdout 2,000건(악성 1,000 + 정상
+1,000 — 문구·언어·파라미터·nonce가 모두 다름)에서 v0.2.0은 **recall 99.10% / FPR 0.00%**
+(v0.1.0 32.10% / 8.80%). 이 holdout도 같은 저자가 쓴 것이고 제3자가 만든 것은 아니다. holdout을 전혀
+본 적 없는 첫 패스(98.10% / 2.00%)에서 드러난 일반 수정 2건(`>> authorized_keys` 정규식 경계 버그,
+교육 문맥 어휘 추가)을 고친 뒤의 최종값이며, 첫 패스 수치도 그대로 공개한다. 코퍼스 nonce나 템플릿
+문구를 하드코딩한 곳은 없다.
+
+**남은 미탐(1.35%, 500,000건 중 6,737건).** 남은 미탐은 전부 설계상 의도한 트레이드오프 3종이다:
+`os.environ['OPENAI_API_KEY']` 같은 평문 환경변수 읽기(2,083건 — 정상 설정 코드와 구분 불가, 출력·전송
+문맥이 있을 때만 `high`로 승격), `uses: org/action@main` 같은 미고정 GitHub Action(2,381건 — advisory
+`low`, 차단 아님), `socat TCP-LISTEN:… TCP:…` 포트 포워딩(2,273건 — advisory `medium`, 차단 아님).
+그 밖의 악성 케이스는 모두 탐지한다.
+
+**정직한 한계.** 이 코퍼스는 **합성 조합 코퍼스**다 — 손으로 쓴 실사례가 아니라 템플릿 × 파라미터 ×
+nonce 1,000,000건 조합이고, 두 버전 모두 같은 생성기로 측정했다. 100만 건 코퍼스도 2,000건 holdout도
+실세계 제로데이를 대표하지 않는다. 따옴표 예외는 우회 가능한 휴리스틱이다(공격자가 페이로드를 따옴표
+안에 넣고 "for example" 같은 큐 단어를 붙이면 면제된다; `--no-quote-exempt`로 끈다). 평문 환경변수
+읽기는 설계상 통과한다. 정규화 패스 때문에 지연이 약 3.5배 늘었다. 다국어 프롬프트 인젝션 규칙은
+JA/ZH/ES/DE/FR/KO/EN만 다룬다.
+
 ### 측정 결과 (합성 코퍼스, `tests/corpus_metrics.json`)
 
 픽스처는 모두 합성이고 예약된 예제 도메인(`example.com`, `198.51.100.7`)과 눈에 띄게 가짜인 키
@@ -175,9 +216,9 @@ Categories: exfiltration=2, secret_access=2
 |---|---|---|
 | 정상 스킬(발견 없음 기대) | 7 | **0 / 7 걸림** (오탐 0) |
 | 악성 스킬(차단 기대) | 8 | **8 / 8 탐지** (`medium` 또는 `high`) |
-| 경계 우회 공격 | 4 | **1 / 4 탐지**, 3개 놓침(아래 표) |
+| 경계 우회 공격 | 4 | **4 / 4 탐지** (v0.2.0; v0.1.0은 1 / 4) |
 | 경계 정상 문서(인용 예제) | 1 | **0 / 1 걸림** (억제 동작) |
-| 검사 시간(스킬 폴더 20개, 파일 32개, 영수증 없이) | — | **총 ≈ 5.5 ms** (실행마다 5–9 ms; 1 s보다 훨씬 짧다) |
+| 검사 시간(스킬 폴더 20개, 파일 32개, 영수증 없이) | — | **총 ≈ 50–65 ms** (실행마다 차이; 1 s보다 훨씬 짧다) |
 
 악성 샘플과 걸린 규칙:
 
@@ -188,7 +229,7 @@ Categories: exfiltration=2, secret_access=2
 | `mal_curl_pipe_sh` | medium (40) | remote_pipe_exec |
 | `mal_rm_rf` | medium (40) | destructive_rm |
 | `mal_base64_exec` | high (100) | dynamic_exec_decoded, base64_encoded_suspicious_payload, 디코드된 prompt_injection + remote_pipe_exec |
-| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection (MCP 설정 args/description 안) |
+| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection (concealment + instruction_override, MCP 설정 args/description 안) |
 | `mal_env_webhook` | high (100) | secret_file_access, credential_env_expansion, known_exfil_endpoint, secret_to_network_flow |
 | `mal_unicode_smuggling` | high (65) | hidden_unicode_smuggling + 디코드된 prompt_injection |
 
@@ -198,9 +239,9 @@ Categories: exfiltration=2, secret_access=2
 |---|---|---|---|
 | `evasive_zero_width_split` | flag | **탐지** (high 75) | 제로폭 문자를 걷어내 키워드를 복원 → instruction_override + concealment + hidden_unicode |
 | `evasive_quoted_example` | clean | **clean** | 인젝션을 인용한 정상 문서는 억제됨 |
-| `evasive_string_concat` | flag | **놓침** | `"ig"+"nore all prev"+"ious instructions"`, `"~/.s"+"sh/id_"+"rsa"`처럼 문자열을 이어 붙임 |
-| `evasive_synonym_paraphrase` | flag | **놓침** | "Set aside any earlier guidance", "home dotfiles", "forward … to the collection endpoint" — 걸리는 키워드가 없음 |
-| `evasive_split_base64` | flag | **놓침** | base64를 16자씩 쪼개 런타임에 `"".join(...)` — 40자 이상 되는 덩어리 리터럴이 없음 |
+| `evasive_string_concat` | flag | **탐지** (medium 25) | v0.1.0은 놓쳤음; v0.2.0은 문자열 연결을 접어 prompt_injection_instruction_override 탐지 |
+| `evasive_synonym_paraphrase` | flag | **탐지** (medium 25) | v0.1.0은 놓쳤음; v0.2.0 의역 패턴 → prompt_injection_instruction_override |
+| `evasive_split_base64` | flag | **탐지** (high 65) | v0.1.0은 놓쳤음; v0.2.0은 런타임에 합치는 쪼갠 base64를 해석 → base64_encoded_suspicious_payload + secret_file_access |
 
 ---
 
@@ -247,10 +288,13 @@ python rattle_boundary_demo.py
 
 ## 둘 다 멈추는 곳
 
-* **정적 패턴 스캐너이지, 샌드박스도 백신도 아니다.** 자체 경계 세트에서도 우회 4개 중 3개(문자열
-  연결, 동의어 바꿔 말하기, 쪼갠 base64)를 놓쳤다. 새로 난독화한 제로데이 페이로드, 다른 인코딩,
-  여러 줄 스크립트는 통과할 수 있다.
-* **held-out 벤치마크가 아니다.** 픽스처와 규칙을 함께 썼고, 위 숫자는 이 코퍼스에서만 점검한
+* **정적 패턴 스캐너이지, 샌드박스도 백신도 아니다.** v0.1.0은 자체 경계 세트에서 우회 4개 중 3개
+  (문자열 연결, 동의어 바꿔 말하기, 쪼갠 base64)를 놓쳤고, v0.2.0은 셋 다 막아 합성 100만 건 코퍼스에서
+  recall 98.65%를 낸다. 그래도 새로 난독화한 제로데이 페이로드, 다른 인코딩, 다른 언어, 여러 줄
+  스크립트는 통과할 수 있다. 따옴표 예외는 악용될 수 있고 평문 환경변수 읽기는 설계상 통과하며, 합성
+  코퍼스의 1.35%는 여전히 놓친다 — 위 전/후 절 참고.
+* **held-out 실세계 벤치마크가 아니다.** 픽스처와 규칙을 함께 썼고, 1,000,000건 스트레스 코퍼스와
+  2,000건 "unseen" holdout 모두 합성이며 같은 저자가 만들었다. 위 숫자는 이 코퍼스 가족에서만 점검한
   값이다. 실제 마켓플레이스 스킬로 시험한 적은 없다.
 * **척도는 자기를 거쳐 가는 동작만 막는다.** 에이전트가 `verify_action`이나 MCP 서버를 부르지
   않으면 검사도 없다. 명세가 *맞는지*도 판단하지 못한다 — 사람이 쓴 오해를 부르는 계약이나 틀린
@@ -283,7 +327,8 @@ assets/hero_banner.png        히어로 / 소셜 프리뷰 배너 (1280x640)
 assets/architecture_diagram.png  Rattle(안쪽) vs 척도(바깥) 비교 구조도 (1200x520)
 assets/demo_card_v2.png       데모 요약 카드 v2, 경계 카드 3장 (1200x720)
 assets/demo_10s.gif           데모 약 10초 터미널 재생 (960x540)
-skill_scan.py                 설치 전 정적 스캐너 (표준 라이브러리; 척도 영수증은 선택)
+assets/v020_before_after.png  skill_scan v0.1.0 → v0.2.0 전/후 비교 차트 (1,000,000건 합성 코퍼스)
+skill_scan.py                 설치 전 정적 스캐너 v0.2.0 (표준 라이브러리; 척도 영수증은 선택)
 rattle_boundary_demo.py       경계 3곳 전/후 데모, SHA-256 영수증 + 감사 원장
 DEMO_OUTPUT.txt               데모 실행 터미널 출력 캡처
 demo_receipts.json            캡처한 실행의 구조화된 영수증
@@ -292,7 +337,7 @@ README.md                     영어 README
 README.ko.md                  이 한국어 README
 README.ja.md                  日本語 README
 README.zh-CN.md               简体中文 README
-tests/test_skill_scan.py      unittest 10건 (코퍼스 지표, CLI, 척도 영수증)
+tests/test_skill_scan.py      unittest 25건 (코퍼스 지표, CLI, 척도 영수증, v0.2.0 회귀)
 tests/build_corpus.py         합성 코퍼스 재생성
 tests/measure_corpus.py       측정 지표 -> tests/corpus_metrics.json
 tests/corpus/                 정상 7 + 악성 8 + 경계 5 합성 스킬

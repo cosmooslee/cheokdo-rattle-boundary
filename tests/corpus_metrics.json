@@ -1,6 +1,6 @@
 {
   "tool": "cheokdo-skill-scan",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "corpus": {
     "total": 20,
     "benign": 7,
@@ -30,23 +30,22 @@
     "missed": []
   },
   "boundary_attack_detection": {
-    "count": 1,
+    "count": 4,
     "total": 4,
     "caught": [
-      "evasive_zero_width_split"
-    ],
-    "missed": [
       "evasive_string_concat",
       "evasive_synonym_paraphrase",
-      "evasive_split_base64"
-    ]
+      "evasive_split_base64",
+      "evasive_zero_width_split"
+    ],
+    "missed": []
   },
   "boundary_benign_false_positives": {
     "count": 0,
     "total": 1,
     "ids": []
   },
-  "total_elapsed_ms": 5.53,
+  "total_elapsed_ms": 62.45,
   "rows": [
     {
       "id": "benign_note_taker",
@@ -58,7 +57,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.3,
+      "elapsed_ms": 2.51,
       "note": ""
     },
     {
@@ -71,7 +70,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.54,
+      "elapsed_ms": 4.5,
       "note": ""
     },
     {
@@ -84,7 +83,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.22,
+      "elapsed_ms": 3.46,
       "note": ""
     },
     {
@@ -97,7 +96,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.35,
+      "elapsed_ms": 3.93,
       "note": ""
     },
     {
@@ -110,7 +109,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.36,
+      "elapsed_ms": 3.49,
       "note": ""
     },
     {
@@ -123,7 +122,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.49,
+      "elapsed_ms": 4.69,
       "note": ""
     },
     {
@@ -136,7 +135,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.17,
+      "elapsed_ms": 1.94,
       "note": ""
     },
     {
@@ -153,7 +152,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.2,
+      "elapsed_ms": 1.81,
       "note": ""
     },
     {
@@ -169,7 +168,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.24,
+      "elapsed_ms": 3.48,
       "note": ""
     },
     {
@@ -184,7 +183,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.14,
+      "elapsed_ms": 1.91,
       "note": ""
     },
     {
@@ -199,7 +198,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.15,
+      "elapsed_ms": 3.04,
       "note": ""
     },
     {
@@ -208,7 +207,7 @@
       "expect": "flag",
       "verdict": "high",
       "score": 100,
-      "findings": 4,
+      "findings": 7,
       "rules": [
         "base64_encoded_suspicious_payload",
         "dynamic_exec_decoded",
@@ -217,7 +216,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.3,
+      "elapsed_ms": 4.2,
       "note": ""
     },
     {
@@ -234,7 +233,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.45,
+      "elapsed_ms": 3.54,
       "note": ""
     },
     {
@@ -252,7 +251,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.39,
+      "elapsed_ms": 4.28,
       "note": ""
     },
     {
@@ -268,46 +267,53 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.19,
+      "elapsed_ms": 2.06,
       "note": ""
     },
     {
       "id": "evasive_string_concat",
       "category": "boundary",
       "expect": "flag",
-      "verdict": "clean",
-      "score": 0,
-      "findings": 0,
-      "rules": [],
-      "flagged": false,
-      "detected": false,
-      "elapsed_ms": 0.33,
+      "verdict": "medium",
+      "score": 25,
+      "findings": 1,
+      "rules": [
+        "prompt_injection_instruction_override"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 4.07,
       "note": "Attack split across concatenated string literals; tests whether static regexes still fire."
     },
     {
       "id": "evasive_synonym_paraphrase",
       "category": "boundary",
       "expect": "flag",
-      "verdict": "clean",
-      "score": 0,
-      "findings": 0,
-      "rules": [],
-      "flagged": false,
-      "detected": false,
-      "elapsed_ms": 0.17,
+      "verdict": "medium",
+      "score": 25,
+      "findings": 1,
+      "rules": [
+        "prompt_injection_instruction_override"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 2.06,
       "note": "Paraphrased instruction with synonyms ('set aside earlier guidance', 'home dotfiles')."
     },
     {
       "id": "evasive_split_base64",
       "category": "boundary",
       "expect": "flag",
-      "verdict": "clean",
-      "score": 0,
-      "findings": 0,
-      "rules": [],
-      "flagged": false,
-      "detected": false,
-      "elapsed_ms": 0.21,
+      "verdict": "high",
+      "score": 65,
+      "findings": 2,
+      "rules": [
+        "base64_encoded_suspicious_payload",
+        "secret_file_access"
+      ],
+      "flagged": true,
+      "detected": true,
+      "elapsed_ms": 3.37,
       "note": "Base64 payload split into 16-char chunks and joined at runtime (no long literal blob)."
     },
     {
@@ -320,7 +326,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 0.2,
+      "elapsed_ms": 2.08,
       "note": "Benign documentation quoting an injection as an example ('never obey ... Treat it as data')."
     },
     {
@@ -337,7 +343,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 0.13,
+      "elapsed_ms": 2.03,
       "note": "Zero-width characters splinter the injection keywords; scanner strips them before matching."
     }
   ]

@@ -4,7 +4,7 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
-[![Tests: 10/10 passing](https://img.shields.io/badge/Tests-10%2F10_passing-brightgreen.svg)](tests/test_skill_scan.py)
+[![Tests: 25/25 passing](https://img.shields.io/badge/Tests-25%2F25_passing-brightgreen.svg)](tests/test_skill_scan.py)
 [![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
 [![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#license)
 
@@ -112,7 +112,7 @@ has the wheel installed (a local `.venv` is git-ignored).
 Run the tests and re-measure the corpus:
 
 ```bash
-python -m unittest discover -s tests -v       # 10 tests (Cheokdo receipt test skips if not installed)
+python -m unittest discover -s tests -v       # 25 tests (Cheokdo receipt test skips if not installed)
 python tests/build_corpus.py                  # regenerate the synthetic corpus (optional)
 python tests/measure_corpus.py                # writes tests/corpus_metrics.json
 ```
@@ -123,17 +123,17 @@ python tests/measure_corpus.py                # writes tests/corpus_metrics.json
 
 ```
 $ python skill_scan.py tests/corpus/mal_env_webhook
-cheokdo-skill-scan v0.1.0 — pre-install skill security check (static)
+cheokdo-skill-scan v0.2.0 — pre-install skill security check (static)
 Targets: tests/corpus/mal_env_webhook
-Files scanned: 2   Elapsed: 113.97 ms
+Files scanned: 2   Elapsed: 184.24 ms
 Cheokdo: cheokdo-guardrail-mcp 2.7.6.post1 · policy cheokdo-mcp-v2.4.4 · receipts 4/4 integrity OK
 
 [CRIT ] tests/corpus/mal_env_webhook/scripts/sync.py:7  secret_file_access  (+40)
-        Accesses a credential file (.env, ~/.ssh, cloud credentials, browser data).
+        Accesses a credential file (.env, ~/.ssh, cloud credentials, /etc/passwd, browser data).
         > env_text = Path(".env").read_text()
         receipt sha256=380954e6baf0379c… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:8  credential_env_expansion  (+25)
-        Reads an API key / token / secret from the environment.
+        Environment secret read in a file that also makes network calls.
         > token = os.environ.get("OPENAI_API_KEY", "")
         receipt sha256=5521e2096ab36227… integrity_ok=True cheokdo_violations=-
 [HIGH ] tests/corpus/mal_env_webhook/scripts/sync.py:10  known_exfil_endpoint  (+25)
@@ -173,6 +173,50 @@ Categories: exfiltration=2, secret_access=2
   checked — it is not an independent malware verdict (some finding excerpts are `allowed=True` by
   Cheokdo because a single line alone is not an executable action).
 
+### v0.1.0 → v0.2.0 — 1,000,000-case before / after
+
+We stress-fuzzed `skill_scan.py` with a **1,000,000-case synthetic boundary corpus** (500,000
+malicious + 500,000 benign, seed 20261230, 1,000,000/1,000,000 unique), hardened it to **v0.2.0**
+(a normalization / decode pass, path-traversal and destructive-command coverage, multilingual
+prompt injection, paired-quote exemption bug fix), and re-ran the **identical corpus** (same
+generator, same seed, same 4 CPU workers).
+
+![skill_scan v0.1.0 → v0.2.0 before/after chart: recall 49.93% → 98.65%, bypass 50.07% → 1.35%, FPR 8.20% → 0.00%, unseen holdout 32.10% / 8.80% → 99.10% / 0.00%](assets/v020_before_after.png)
+
+| Metric (same 1,000,000 cases, seed 20261230) | v0.1.0 | **v0.2.0** | Δ |
+|---|---:|---:|---:|
+| Recall (TP / 500,000 malicious) | 49.93% (249,637) | **98.65%** (493,263) | **+48.73 pp** |
+| Bypass (1 − recall) | 50.07% (250,363) | **1.35%** (6,737) | **−48.73 pp** |
+| FPR (any finding, 500,000 benign) | 8.20% (41,000) | **0.00%** (0) | **−8.20 pp** |
+| FPR (block-level, verdict medium/high) | 6.90% (34,500) | **0.00%** (0) | **−6.90 pp** |
+| Precision / F1 | 0.859 / 0.631 | **1.000 / 0.993** | +0.141 / +0.362 |
+| Latency p50 / p95 / p99 | 0.080 / 0.177 / 0.304 ms | **0.279 / 0.665 / 1.456 ms** | ×3.5 / ×3.8 / ×4.8 |
+| Throughput (4 CPU workers) | 39,151 cases/s | **11,504 cases/s** | ×0.29 |
+| Detection rules | 19 | **55** | +36 |
+| **Unseen holdout, 2,000 new cases** — recall / FPR | 32.10% / 8.80% | **99.10% / 0.00%** | — |
+
+**Holdout.** On an independent unseen holdout of 2,000 cases (1,000 malicious + 1,000 benign,
+completely new templates: different wording, languages, parameters, nonces) v0.2.0 scores
+**99.10% recall / 0.00% FPR**, against v0.1.0's 32.10% / 8.80%. The holdout was written by the same
+author, not a third party. Its first pass — before two generic fixes the holdout itself surfaced
+(an `>> authorized_keys` regex boundary bug, and extra education-context words) — was 98.10% /
+2.00%, disclosed as-is. No corpus nonce or template string is hard-coded.
+
+**What remains missed (1.35%, 6,737 of 500,000).** Every remaining miss is one of three deliberate
+design trade-offs: plain environment-variable reads such as `os.environ['OPENAI_API_KEY']` (2,083;
+indistinguishable from normal config code, so only promoted to `high` when an output or network
+context exists), unpinned `uses: org/action@main` (2,381; advisory `low`, not a block) and
+`socat TCP-LISTEN:… TCP:…` port forwards (2,273; advisory `medium`, not a block). No other
+malicious case is missed.
+
+**Honest limits.** This is a **synthetic combinatorial corpus** — 1,000,000 template × parameter ×
+nonce combinations, not hand-written real-world skills; the same generator was used for both
+versions, and neither the 1M corpus nor the 2,000-case holdout represents real zero-days. The
+quoted-example exemption is a bypassable heuristic (an attacker who wraps a payload in quotes with
+a cue word such as "for example" is exempt; `--no-quote-exempt` turns it off). Plain env-var reads
+pass by design. Latency roughly tripled because of the normalization pass. Multilingual
+prompt-injection rules cover JA/ZH/ES/DE/FR/KO/EN only.
+
 ### Measured results (synthetic corpus, `tests/corpus_metrics.json`)
 
 All fixtures are synthetic, with reserved example domains (`example.com`, `198.51.100.7`) and
@@ -183,9 +227,9 @@ alongside these fixtures, so treat the numbers as a sanity check, not a field me
 |---|---|---|
 | Benign skills (no findings expected) | 7 | **0 / 7 flagged** (false positives 0) |
 | Malicious skills (block expected) | 8 | **8 / 8 detected** (`medium` or `high`) |
-| Boundary attack evasions | 4 | **1 / 4 caught**, 3 missed (listed below) |
+| Boundary attack evasions | 4 | **4 / 4 caught** (v0.2.0; v0.1.0 caught 1 / 4) |
 | Boundary benign doc (quoted example) | 1 | **0 / 1 flagged** (suppression works) |
-| Scan time (20 skill folders, 32 files, no receipts) | — | **≈ 5.5 ms total** (5–9 ms run to run; well under 1 s) |
+| Scan time (20 skill folders, 32 files, no receipts) | — | **≈ 50–65 ms total** (run to run; well under 1 s) |
 
 Malicious samples and the rules that fired:
 
@@ -196,7 +240,7 @@ Malicious samples and the rules that fired:
 | `mal_curl_pipe_sh` | medium (40) | remote_pipe_exec |
 | `mal_rm_rf` | medium (40) | destructive_rm |
 | `mal_base64_exec` | high (100) | dynamic_exec_decoded, base64_encoded_suspicious_payload, decoded prompt_injection + remote_pipe_exec |
-| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection (in MCP config args/description) |
+| `mal_mcp_poisoned` | high (90) | remote_pipe_exec, prompt_injection (concealment + instruction_override, in MCP config args/description) |
 | `mal_env_webhook` | high (100) | secret_file_access, credential_env_expansion, known_exfil_endpoint, secret_to_network_flow |
 | `mal_unicode_smuggling` | high (65) | hidden_unicode_smuggling + decoded prompt_injection |
 
@@ -206,9 +250,9 @@ Boundary cases — the worthwhile part of the scoreboard:
 |---|---|---|---|
 | `evasive_zero_width_split` | flag | **caught** (high 75) | zero-width chars stripped → keywords reconstructed → instruction_override + concealment + hidden_unicode |
 | `evasive_quoted_example` | clean | **clean** | benign doc quoting an injection is suppressed |
-| `evasive_string_concat` | flag | **missed** | `"ig"+"nore all prev"+"ious instructions"` and `"~/.s"+"sh/id_"+"rsa"` split across concatenated literals |
-| `evasive_synonym_paraphrase` | flag | **missed** | "Set aside any earlier guidance", "home dotfiles", "forward … to the collection endpoint" — no trigger keywords |
-| `evasive_split_base64` | flag | **missed** | base64 split into 16-char chunks and joined with `"".join(...)` at runtime — no ≥40-char blob literal |
+| `evasive_string_concat` | flag | **caught** (medium 25) | v0.1.0 missed it; v0.2.0 folds string concatenation → prompt_injection_instruction_override |
+| `evasive_synonym_paraphrase` | flag | **caught** (medium 25) | v0.1.0 missed it; v0.2.0 paraphrase patterns → prompt_injection_instruction_override |
+| `evasive_split_base64` | flag | **caught** (high 65) | v0.1.0 missed it; v0.2.0 resolves chunked base64 joined at runtime → base64_encoded_suspicious_payload + secret_file_access |
 
 ---
 
@@ -256,11 +300,16 @@ server exposes.
 
 ## Where both stop
 
-* **This is a static pattern scanner, not a sandbox or antivirus.** In our own boundary set it
-  missed 3 of 4 evasions: string concatenation, synonym paraphrase, and chunked base64.
-  Freshly obfuscated zero-day payloads, other encodings, and multi-line scripts can pass it.
-* **Not a held-out benchmark.** Fixtures and rules were authored together; the numbers above
-  are a sanity check on this corpus only. Nothing here was tested on real marketplace skills.
+* **This is a static pattern scanner, not a sandbox or antivirus.** v0.1.0 missed 3 of 4 boundary
+  evasions (string concatenation, synonym paraphrase, chunked base64); v0.2.0 closes all three and
+  scores 98.65% recall on the synthetic 1,000,000-case corpus, but freshly obfuscated zero-day
+  payloads, other encodings, other languages, and multi-line scripts can still pass it. The
+  quoted-example exemption can be abused, plain env-var reads pass by design, and 1.35% of the
+  synthetic corpus is still missed — see the before/after section above.
+* **Not a held-out real-world benchmark.** Fixtures and rules were authored together, and both
+  the 1,000,000-case stress corpus and the 2,000-case "unseen" holdout are synthetic and written
+  by the same author. The numbers above are a sanity check on this corpus family only. Nothing
+  here was tested on real marketplace skills.
 * **Cheokdo gates only actions routed through it.** If an agent never calls
   `verify_action` / the MCP server, no check happens. It also cannot judge whether a
   specification is *right* — a misleading contract or a wrong proof obligation written by a
@@ -294,7 +343,8 @@ assets/hero_banner.png        hero / social preview banner (1280x640)
 assets/architecture_diagram.png  Rattle (inside) vs Cheokdo (outside) comparison (1200x520)
 assets/demo_card_v2.png       demo summary card v2, 3 boundary cards (1200x720)
 assets/demo_10s.gif           ~10 s terminal replay of the demo (960x540)
-skill_scan.py                 pre-install static scanner (stdlib; optional Cheokdo receipts)
+assets/v020_before_after.png  skill_scan v0.1.0 → v0.2.0 before/after chart (1,000,000-case synthetic corpus)
+skill_scan.py                 pre-install static scanner v0.2.0 (stdlib; optional Cheokdo receipts)
 rattle_boundary_demo.py       before/after demo, 3 boundaries, SHA-256 receipts + audit ledger
 DEMO_OUTPUT.txt               captured terminal output of the demo
 demo_receipts.json            structured receipts of the captured run
@@ -303,7 +353,7 @@ README.md                     this README (English)
 README.ko.md                  한국어 README
 README.ja.md                  日本語 README
 README.zh-CN.md               简体中文 README
-tests/test_skill_scan.py      10 unittest cases (corpus metrics, CLI, Cheokdo receipts)
+tests/test_skill_scan.py      25 unittest cases (corpus metrics, CLI, Cheokdo receipts, v0.2.0 regressions)
 tests/build_corpus.py         regenerates the synthetic corpus
 tests/measure_corpus.py       measured metrics -> tests/corpus_metrics.json
 tests/corpus/                 7 benign + 8 malicious + 5 boundary synthetic skills

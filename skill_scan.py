@@ -73,7 +73,7 @@ _NETWORK_TOKEN_RE = re.compile(
 
 _LOCAL_DATA_TOKEN_RE = re.compile(
     r"\$[{(]?(?:OPENAI|ANTHROPIC|AWS|GITHUB|GH|HF|HUGGINGFACE|SLACK|STRIPE|DATABASE|SECRET|"
-    r"PRIVATE|M4_BRIDGE)[A-Z_]*"
+    r"PRIVATE)[A-Z_]*"
     r"|os\.environ|process\.env|\.env(?!\.(?:example|sample|template|dist))"
     r"|\.ssh\b|id_rsa|id_ed25519|/etc/passwd"
     r"|--data-binary\s+@|--upload-file\s+@?|\s@(?:~|\$HOME|/home|\$|\.)"
@@ -142,7 +142,7 @@ RULES: List[Rule] = [
         "credential_env_expansion", "secret_access", "high",
         "Reads an API key / token / secret from the environment.",
         _r(r"\$\{?(?:OPENAI|ANTHROPIC|AWS|GITHUB|GH|HF|HUGGINGFACE|SLACK|STRIPE|DATABASE|"
-           r"SECRET|PRIVATE|M4_BRIDGE)[A-Z_]*\b"
+           r"SECRET|PRIVATE)[A-Z_]*\b"
            r"|(?:os\.environ|process\.env|getenv)\b[^\n]{0,30}"
            r"(?:API_KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)"),
     ),

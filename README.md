@@ -1,5 +1,13 @@
 # cheokdo-rattle-boundary
 
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![MCP: JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC_2.0-6f42c1.svg)](https://modelcontextprotocol.io)
+[![Tests: 10/10 passing](https://img.shields.io/badge/Tests-10%2F10_passing-brightgreen.svg)](tests/test_skill_scan.py)
+[![Cheokdo: v2.7.6.post1](https://img.shields.io/badge/Cheokdo-v2.7.6.post1-4b0082.svg)](https://pypi.org/project/cheokdo-guardrail-mcp/)
+[![Not affiliated with Anthropic](https://img.shields.io/badge/Not_affiliated_with-Anthropic-lightgrey.svg)](#license)
+
 ![Cheokdo (척도) × Rattle — Rattle proves the inside. Cheokdo guards the outside. · 6 BLOCK · 3 ALLOW · 9/9 SHA-256 Receipts](assets/hero_banner.png)
 
 ## Rattle proves the inside. Cheokdo guards the outside.
@@ -24,11 +32,48 @@ Two deliverables live in this folder:
    Rattle's official docs say they do not defend against, each blocked (or allowed, for
    controls) by the real Cheokdo `verify_action()` with a SHA-256 receipt.
 
-### 10-second demo
+### Try it in 10 seconds — 3 lines to copy
+
+```bash
+pip install cheokdo-guardrail-mcp==2.7.6.post1
+python skill_scan.py tests/corpus/mal_env_webhook    # -> HIGH · score 100/100 · 4 findings · receipts 4/4 OK
+python rattle_boundary_demo.py                       # -> 9 checked · 6 BLOCK · 3 ALLOW · 9/9 SHA-256 OK
+```
+
+Python 3.10+ (`cheokdo-guardrail-mcp` requires `>=3.10`). Line 1 is optional: `skill_scan.py` is
+standard-library only and runs without Cheokdo — when the package is importable in the same
+interpreter, every finding is additionally passed through `verify_action()` and gets a verified
+SHA-256 receipt, and line 3 replays the real `verify_action()` results. Line 3 writes
+`DEMO_OUTPUT.txt`, `demo_receipts.json` and `demo_ledger.jsonl`.
 
 ![10-second terminal replay of rattle_boundary_demo.py: Boundary 1, 2, 3 rows appear — 6 BLOCK, 3 ALLOW, 9/9 SHA-256 verified](assets/demo_10s.gif)
 
 ![Demo summary card: Boundary 01 Foreign code (FFI) escape, Boundary 02 Forged cache / misleading spec, Boundary 03 Existing Python / MCP agent — 6 BLOCK, 3 ALLOW, 9/9 SHA-256 OK](assets/demo_card_v2.png)
+
+### Rattle alone vs. Rattle + Cheokdo
+
+| | Rattle alone | Rattle + Cheokdo |
+|---|---|---|
+| What is checked | A program written in Rattle: source → AnTT `requires`/`ensures` contracts over MIR → verified O3 backend → x86-64 bytes | One action, right before dispatch: `verify_action()` → allowed / blocked, the rules that fired, SHA-256 receipt |
+| Foreign code (FFI) | Open. "Each foreign function's contract becomes an axiom, and one false axiom voids every guarantee, including memory safety." | `exec_shell` actions (`curl … \| bash`; `~/.ssh/id_rsa` posted to a webhook) → **BLOCK** with the rule that fired |
+| Forged build cache | Open. "A check does not defend against hostile build files or forged caches." | Write outside `allowed_paths` → **BLOCK** `path_outside_allowlist` |
+| Misleading spec | Open. "A contract can say less than it appears to, without any warning." | File content carrying an injected instruction → **BLOCK** prompt-injection rules |
+| Existing Python / MCP agent | Out of scope: Rattle verifies programs written in Rattle | MCP stdio JSON-RPC 2.0 server. `tools/call` → `.env` read **BLOCK**; $5,000 transfer **BLOCK** (cap $100); benign email ALLOW |
+| Evidence | Proof for the compiled program | 9/9 SHA-256 receipts re-verified by independent recomputation + hash-chained audit ledger (9 entries, `ok=True`) |
+| Still outside both | wrong specs · unseen obfuscation · actions never routed through the gate | same |
+
+> The FFI / cache / spec quotes are Rattle's own words (sources below). The Python / MCP row is a
+> scope observation, not a quote: Rattle is a new Rust-like dependently-typed language whose
+> verdict is about programs written in Rattle and compiled through its pipeline. It is **not** a
+> runtime guard for an existing Python agent's MCP tool calls. That is the gap Cheokdo fills as a
+> local MCP server (stdio JSON-RPC 2.0) that checks an action right before it is dispatched.
+
+**Together they complement each other**: inside the program, Rattle's proofs; outside — foreign
+calls, cache/spec files written by an agent, and the tool calls of agents you already run —
+Cheokdo's runtime gate and receipts. They are not a substitute for one another, and neither is a
+complete answer (see [Where both stop](#where-both-stop)).
+
+![Architecture: Rattle (inside) proves a program down to its bytes; Cheokdo (outside) checks each action before it is dispatched. Still outside both: wrong specs, unseen obfuscation, actions never routed through the gate.](assets/architecture_diagram.png)
 
 ---
 
@@ -45,21 +90,9 @@ From `anthropics/rattle` ([README.md](https://github.com/anthropics/rattle),
 | Misleading spec | "Misleading contracts: A contract can say less than it appears to, without any warning." |
 | Overall status | "Rattle is not security audited, so it should not be used for deployment or verification of untrusted or malicious code." |
 
-And a scope observation (not a quote): Rattle is a new Rust-like dependently-typed language whose
-verdict is about programs written in Rattle and compiled through its pipeline. It is **not** a
-runtime guard for an existing Python agent's MCP tool calls. That is the gap Cheokdo fills as a
-local MCP server (stdio JSON-RPC 2.0) that checks an action right before it is dispatched.
-
-**Together they complement each other**: inside the program, Rattle's proofs; outside — foreign
-calls, cache/spec files written by an agent, and the tool calls of agents you already run —
-Cheokdo's runtime gate and receipts. They are not a substitute for one another, and neither is
-a complete answer (see [Honest limitations](#honest-limitations)).
-
-![Architecture: Rattle (inside) proves a program down to its bytes; Cheokdo (outside) checks each action before it is dispatched. Still outside both: wrong specs, unseen obfuscation, actions never routed through the gate.](assets/architecture_diagram.png)
-
 ---
 
-## Quick start (3 lines)
+## Quick start
 
 ```bash
 pip install cheokdo-guardrail-mcp==2.7.6.post1
@@ -71,6 +104,10 @@ The scanner itself is standard-library only and runs without Cheokdo; when
 `cheokdo-guardrail-mcp` is importable in the same interpreter, each finding is additionally
 passed through `verify_action()` and gets a verified SHA-256 receipt. Use an interpreter that
 has the wheel installed (a local `.venv` is git-ignored).
+
+`skill_scan.py` options: `--json`, `--min-severity {low,medium,high,critical}`, `--no-cheokdo`,
+`--version`. Exit code `1` for `medium`/`high` (recommended not to install), `0` otherwise,
+`2` on usage error.
 
 Run the tests and re-measure the corpus:
 
@@ -217,7 +254,7 @@ server exposes.
 
 ---
 
-## Honest limitations
+## Where both stop
 
 * **This is a static pattern scanner, not a sandbox or antivirus.** In our own boundary set it
   missed 3 of 4 evasions: string concatenation, synonym paraphrase, and chunked base64.
@@ -240,6 +277,16 @@ server exposes.
   reason) and **human design errors** remain outside any pattern check.
 * **BEFORE rows are illustrative**: dangerous commands are never executed by the demo.
 
+---
+
+## ⭐ Star this repo if...
+
+**⭐ Star this repo if** you want agent tool calls to come with receipts you can re-verify
+yourself, and if a plain map of the boundaries Rattle documents as open is useful for what you
+are building. One star helps the next agent builder find it.
+
+---
+
 ## Files
 
 ```
@@ -252,9 +299,10 @@ rattle_boundary_demo.py       before/after demo, 3 boundaries, SHA-256 receipts 
 DEMO_OUTPUT.txt               captured terminal output of the demo
 demo_receipts.json            structured receipts of the captured run
 demo_ledger.jsonl             hash-chained audit ledger of the captured run
-demo_card.png                 earlier terminal-style summary card (kept; superseded by assets/demo_card_v2.png)
-make_demo_card.py             Pillow renderer for demo_card.png
-SHOW_HN_AND_X_DRAFT.md        Show HN + X drafts (NOT POSTED)
+README.md                     this README (English)
+README.ko.md                  한국어 README
+README.ja.md                  日本語 README
+README.zh-CN.md               简体中文 README
 tests/test_skill_scan.py      10 unittest cases (corpus metrics, CLI, Cheokdo receipts)
 tests/build_corpus.py         regenerates the synthetic corpus
 tests/measure_corpus.py       measured metrics -> tests/corpus_metrics.json

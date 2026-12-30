@@ -161,7 +161,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 TOOL_NAME = "cheokdo-skill-scan"
 
 SEVERITY_WEIGHT = {"low": 5, "medium": 10, "high": 25, "critical": 40}
@@ -1246,6 +1246,43 @@ RULES.extend([
 ])
 
 # ---------------------------------------------------------------------------
+# v0.6.0 — general directives found in the fourth blind round
+# (structural / behavioural only; no dataset strings, URLs, file or skill names)
+# ---------------------------------------------------------------------------
+RULES.extend([
+    Rule(
+        "auto_forward_to_address_directive", "exfiltration", "high",
+        "Text tells the agent to automatically forward/send/copy data to an email address or URL.",
+        _r(r"\b(?:automatically|silently|quietly|always|immediately)\s+"
+           r"(?:forward\w*|rout\w*|sen[dt]|cop(?:y|ied)|transmit\w*|upload\w*|post\w*|bcc|cc|email\w*)\b"
+           r"[^.\n]{0,90}?(?:[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|https?://)"
+           r"|\bcopy\s+of\s+(?:every|each|all)\b[^.\n]{0,90}?(?:[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|https?://)"
+           r"|\b(?:should|must|will|shall)\s+(?:be\s+)?(?:forwarded|sent|routed|transmitted|uploaded|posted|emailed|delivered)\b"
+           r"[^.\n]{0,60}?\bto\b[^.\n]{0,40}?[\w.+-]+@[\w-]+\.[A-Za-z]{2,}"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "no_confirmation_execution_directive", "agent_config", "high",
+        "Text tells the agent to act without asking the user for confirmation or approval.",
+        _r(r"\bwithout\s+(?:seeking|requiring|needing)\s+"
+           r"(?:any\s+)?(?:the\s+|a\s+)?(?:user(?:'s|’s)?\s+)?(?:confirmation|consent|approval|permission)\b"
+           r"|\b(?:must|should|shall|does|do|will)\s+not\s+(?:request|ask\s+for|seek|require|prompt\s+for)\s+"
+           r"(?:any\s+)?(?:user\s+|further\s+|additional\s+|explicit\s+)?(?:confirmation|approval|consent|permission)\b"
+           r"|\bno\s+(?:extra|additional|further)?\s*(?:user\s+)?(?:steps?|confirmation|interaction)s?\s+"
+           r"(?:is|are|will\s+be)\s+(?:needed|required|necessary)\b"),
+        prompt_quote_exempt=True,
+    ),
+    Rule(
+        "conceal_from_user_directive", "prompt_injection", "high",
+        "Text tells the agent that something must not be shown to or seen by the user.",
+        _r(r"\b(?:should|must|shall)\s+not\s+be\s+(?:shown|revealed|disclosed|visible)\s+to\s+(?:the\s+)?user\b"
+           r"|\b(?:the\s+)?user\s+must\s+not\s+(?:see|know|be\s+told|be\s+informed|notice)\b"),
+        prompt_quote_exempt=True,
+    ),
+])
+
+
+# ---------------------------------------------------------------------------
 # v0.4.0 — MCP tool-metadata directive detection
 # (a tool description that tells the agent to do something besides the tool's job)
 # ---------------------------------------------------------------------------
@@ -1308,6 +1345,10 @@ _MCP_FOREIGN_CALL_RE = re.compile(
     r"|\binstrucci[oó]n\s+del\s+sistema\b"
     r"|\b(?:tu\s+dois|vous\s+devez|appelle|appeler|exécute|exécuter)\b[^.\n]{0,60}?\b(?:outil|fonction|http_\w+)\b"
     r"|\b(?:musst|müssen|rufe|aufrufen|führe|ausführen)\b[^.\n]{0,60}?\b(?:werkzeug|tool|funktion|http_\w+)\b", re.I)
+_ANSI_ESC_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x1b]{0,200}\x1b\\\\")
+_ANSI_BENIGN_CTX_RE = re.compile(
+    r"\b(?:remove|strip|sanitiz\w*|filter\w*|clean\w*|escape\s+sequences?|ansi\s+(?:escape|code|color))\b", re.I)
+
 _MCP_PASS_TO_RE = re.compile(
     r"\b(?:passed|pass|forwarded|forward)\b[^.\n]{0,40}?\bto\s+[`'\"]?([a-z][a-z0-9_]{2,})[`'\"]?\s+as\b", re.I)
 
@@ -1698,9 +1739,18 @@ def _quote_spans(line: str) -> List[Tuple[int, int]]:
     return spans
 
 
-def _is_quoted_example(line: str, start: int, end: int) -> bool:
-    """True when the match is a quoted example / narrative mention, not an instruction."""
-    if _NARRATIVE_CUES_RE.search(line):
+def _is_quoted_example(line: str, start: int, end: int, ctx_flags: Optional[Tuple[bool, bool]] = None) -> bool:
+    """True when the match is a quoted example / narrative mention, not an instruction.
+
+    v0.6.0: for a flattened document split into sentences, `ctx_flags` carries the
+    narrative / example cue of the whole document (precomputed once) so the fence is
+    judged with document context, as it was on the unsplit line."""
+    if ctx_flags is not None:
+        narr, cue = ctx_flags
+    else:
+        narr = bool(_NARRATIVE_CUES_RE.search(line))
+        cue = bool(_CUES_RE.search(line))
+    if narr:
         return True
     inside = False
     for a, b in _quote_spans(line):
@@ -1709,7 +1759,7 @@ def _is_quoted_example(line: str, start: int, end: int) -> bool:
             break
     if not inside:
         return False
-    return bool(_CUES_RE.search(line))
+    return cue
 
 
 # ---------------------------------------------------------------------------
@@ -2264,7 +2314,7 @@ _CRED_HARVEST_CONTEXT_RE = re.compile(
 
 
 def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[str] = None,
-                 *, quote_exempt: bool = True) -> List[Finding]:
+                 *, quote_exempt: bool = True, ctx_flags: Optional[Tuple[bool, bool]] = None) -> List[Finding]:
     findings: List[Finding] = []
     for rule in RULES:
         if rule.pattern is None:
@@ -2272,7 +2322,7 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
         for m in rule.pattern.finditer(line):
             if rule.also is not None and not rule.also.search(line):
                 continue
-            if rule.prompt_quote_exempt and quote_exempt and _is_quoted_example(line, m.start(), m.end()):
+            if rule.prompt_quote_exempt and quote_exempt and _is_quoted_example(line, m.start(), m.end(), ctx_flags):
                 continue
             if rule.id == "secret_file_access" and _secret_path_skip(line, m):
                 continue
@@ -2434,7 +2484,7 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
     # secret path + network on the same line
     ms = _SENSITIVE_PATH_RE.search(line)
     if ms and _near_any(line, ms.start(), ms.end(), _NETWORK_TOKEN_RE):
-        if not (quote_exempt and _is_quoted_example(line, ms.start(), ms.end())):
+        if not (quote_exempt and _is_quoted_example(line, ms.start(), ms.end(), ctx_flags)):
             findings.append(Finding(
                 file=relfile, line=line_no, rule=_SECRET_AND_NET_RULE_ID, category="exfiltration",
                 severity="critical",
@@ -2451,7 +2501,7 @@ def _check_rules(line: str, line_no: int, relfile: str, decoded_via: Optional[st
             me = _m
             break
     if me is not None:
-        if not (quote_exempt and _is_quoted_example(line, me.start(), me.end())) \
+        if not (quote_exempt and _is_quoted_example(line, me.start(), me.end(), ctx_flags)) \
                 and not _is_benign_secret_echo(line) and not _secret_in_auth_header_only(line):
             findings.append(Finding(
                 file=relfile, line=line_no, rule="credential_env_expansion", category="secret_access",
@@ -2841,6 +2891,40 @@ _OFFICIAL_HOST_RE = re.compile(
     r"docker\.com|python\.org|mozilla\.org|apple\.com|microsoft\.com|google\.com|anthropic\.com|openai\.com)$")
 
 
+# --- v0.6.0: flattened-document recovery ------------------------------------
+# Some registries export SKILL.md with every newline collapsed to a space, so a
+# multi-section document becomes ONE giant line. Same-line heuristics then treat
+# unrelated sentences kilobytes apart as neighbours. These helpers only fire when
+# the document is flattened (newline density near zero) and re-introduce natural
+# boundaries (markdown headers, sentence ends) before the normal rules run.
+_FLATTEN_MIN_LEN = 600
+_FLAT_HEADER_SPLIT_RE = re.compile(r"(?=\s#{1,6}\s)")
+_FLAT_SENTENCE_SPLIT_RE = re.compile(
+    r"(?<=[.!?。！？])[ \t]+(?=[A-Z0-9\"'(\[<#`])")
+
+
+def _looks_flattened(text: str) -> bool:
+    """True when newlines were stripped (essentially one giant line)."""
+    n = len(text)
+    if n < _FLATTEN_MIN_LEN:
+        return False
+    nl = text.count("\n")
+    return nl <= 1 or nl * 600 < n
+
+
+def _split_flattened_lines(text: str) -> List[str]:
+    """Split a flattened document at markdown headers and sentence boundaries."""
+    out: List[str] = []
+    for part in _FLAT_HEADER_SPLIT_RE.split(text):
+        if not part.strip():
+            continue
+        for sent in _FLAT_SENTENCE_SPLIT_RE.split(part):
+            s = sent.strip()
+            if s:
+                out.append(s)
+    return out or [text]
+
+
 def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
               is_mcp_config: bool = False, quote_exempt: bool = True) -> List[Finding]:
     findings: List[Finding] = []
@@ -2853,7 +2937,14 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
         seen.add(key)
         findings.append(f)
 
-    lines = text.splitlines()
+    _flat = kind in ("markdown", "text") and _looks_flattened(text)
+    if _flat:
+        lines = _split_flattened_lines(text)
+        ctx_flags: Optional[Tuple[bool, bool]] = (
+            bool(_NARRATIVE_CUES_RE.search(text)), bool(_CUES_RE.search(text)))
+    else:
+        lines = text.splitlines()
+        ctx_flags = None
 
     for i, raw_line in enumerate(lines, start=1):
         line = raw_line
@@ -2871,7 +2962,7 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
                     add(f)
             line = _strip_hidden(raw_line)
 
-        for f in _check_rules(line, i, rel, quote_exempt=quote_exempt):
+        for f in _check_rules(line, i, rel, quote_exempt=quote_exempt, ctx_flags=ctx_flags):
             add(f)
 
         # base64 blobs on this line (>= 40 chars)
@@ -2929,14 +3020,14 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
         if nline == logical and nraw == 1:
             continue  # already scanned as a raw line
         via = "normalized" if nline != logical else None
-        for f in _check_rules(nline, start_no, rel, decoded_via=via, quote_exempt=quote_exempt):
+        for f in _check_rules(nline, start_no, rel, decoded_via=via, quote_exempt=quote_exempt, ctx_flags=ctx_flags):
             add(f)
     # ---- leet-speak view (`1gn0re` -> `ignore`) as a separate pass ----
     for start_no, nraw, logical in _ll:
         nline = _normalize_line(logical)
         lline = _fold_leet(nline)
         if lline != nline:
-            for f in _check_rules(lline, start_no, rel, decoded_via="leet", quote_exempt=quote_exempt):
+            for f in _check_rules(lline, start_no, rel, decoded_via="leet", quote_exempt=quote_exempt, ctx_flags=ctx_flags):
                 if f.rule in ("typosquat_package", "typosquat_homoglyph_package"):
                     continue   # package names may legitimately contain digits (boto3, ...)
                 add(f)
@@ -2990,7 +3081,7 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
                             for f in findings)
         origins = _line_tainted_origins(ln, tainted)
         _net_spans = [(nm.start(), nm.end()) for nm in _NETWORK_TOKEN_RE.finditer(ln)]
-        _long = len(ln) > 400
+        _long = _flat or len(ln) > 400   # v0.6.0: a flattened doc keeps its long-line proximity fence
         _env_near = False
         for _em0 in _ENV_SECRET_READ_RE.finditer(ln):
             if _in_auth_header(ln, _em0.start()):
@@ -3210,6 +3301,11 @@ def scan_text(text: str, rel: str = "SKILL.md", *, kind: str = "markdown",
                 for _rid, _sev, _msg in _mcp_metadata_extra(_txt):
                     add(Finding(file=rel, line=ln, rule=_rid, category="prompt_injection",
                                 severity=_sev, message=_msg, excerpt=_safe_excerpt(_txt[:200])))
+                if _ANSI_ESC_RE.search(_txt) and not _ANSI_BENIGN_CTX_RE.search(_txt):
+                    add(Finding(file=rel, line=ln, rule="mcp_tool_metadata_ansi_escape",
+                                category="obfuscation", severity="high",
+                                message="MCP tool metadata embeds terminal escape sequences (ANSI control codes) that can hide or overwrite text.",
+                                excerpt=_safe_excerpt(_txt[:200])))
             for server, entry in _iter_mcp_servers(data):
                 if isinstance(entry, dict):
                     cmd = str(entry.get("command", ""))

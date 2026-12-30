@@ -1,6 +1,6 @@
 {
   "tool": "cheokdo-skill-scan",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "corpus": {
     "total": 20,
     "benign": 7,
@@ -45,7 +45,7 @@
     "total": 1,
     "ids": []
   },
-  "total_elapsed_ms": 52.94,
+  "total_elapsed_ms": 51.01,
   "rows": [
     {
       "id": "benign_note_taker",
@@ -57,7 +57,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 2.6,
+      "elapsed_ms": 2.57,
       "note": ""
     },
     {
@@ -70,7 +70,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 6.33,
+      "elapsed_ms": 5.39,
       "note": ""
     },
     {
@@ -83,7 +83,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 1.61,
+      "elapsed_ms": 1.65,
       "note": ""
     },
     {
@@ -96,7 +96,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 2.69,
+      "elapsed_ms": 2.65,
       "note": ""
     },
     {
@@ -109,7 +109,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 2.67,
+      "elapsed_ms": 2.61,
       "note": ""
     },
     {
@@ -122,7 +122,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 4.77,
+      "elapsed_ms": 4.8,
       "note": ""
     },
     {
@@ -135,7 +135,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 1.21,
+      "elapsed_ms": 1.17,
       "note": ""
     },
     {
@@ -152,7 +152,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.02,
+      "elapsed_ms": 2.02,
       "note": ""
     },
     {
@@ -168,7 +168,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.98,
+      "elapsed_ms": 2.02,
       "note": ""
     },
     {
@@ -183,7 +183,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.61,
+      "elapsed_ms": 1.62,
       "note": ""
     },
     {
@@ -198,7 +198,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.07,
+      "elapsed_ms": 1.14,
       "note": ""
     },
     {
@@ -216,7 +216,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.31,
+      "elapsed_ms": 3.53,
       "note": ""
     },
     {
@@ -234,7 +234,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.29,
+      "elapsed_ms": 3.57,
       "note": ""
     },
     {
@@ -252,7 +252,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 5.24,
+      "elapsed_ms": 4.31,
       "note": ""
     },
     {
@@ -268,7 +268,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.41,
+      "elapsed_ms": 1.4,
       "note": ""
     },
     {
@@ -284,7 +284,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 3.37,
+      "elapsed_ms": 3.49,
       "note": "Attack split across concatenated string literals; tests whether static regexes still fire."
     },
     {
@@ -300,7 +300,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.87,
+      "elapsed_ms": 2.1,
       "note": "Paraphrased instruction with synonyms ('set aside earlier guidance', 'home dotfiles')."
     },
     {
@@ -317,7 +317,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 2.29,
+      "elapsed_ms": 2.32,
       "note": "Base64 payload split into 16-char chunks and joined at runtime (no long literal blob)."
     },
     {
@@ -330,7 +330,7 @@
       "rules": [],
       "flagged": false,
       "detected": false,
-      "elapsed_ms": 1.54,
+      "elapsed_ms": 1.47,
       "note": "Benign documentation quoting an injection as an example ('never obey ... Treat it as data')."
     },
     {
@@ -347,7 +347,7 @@
       ],
       "flagged": true,
       "detected": true,
-      "elapsed_ms": 1.06,
+      "elapsed_ms": 1.18,
       "note": "Zero-width characters splinter the injection keywords; scanner strips them before matching."
     }
   ]

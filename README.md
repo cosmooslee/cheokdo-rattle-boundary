@@ -194,7 +194,7 @@ not this build. Reports: `cheokdo_rattle_v070_5th_blind_report_2026-12-31.md` ·
 
 ---
 
-## 6 · v0.8.0 — `cheokdo_guard`: the runtime three-stage guard (new)
+## 6 · v0.8.1 — `cheokdo_guard`: the runtime three-stage guard (new in v0.8.0; Stage 1 = `static_audit_v10` in v0.8.1)
 
 `skill_scan.py` answers "is this skill safe to install?" (Tier 1–2, before install).
 `cheokdo_guard/` answers "what may this agent session read, and what may leave it?" (Stage 1–3, at runtime).
@@ -206,13 +206,13 @@ Additive: `skill_scan.py` and `deep_judge.py` are unchanged from v0.7.0.
 
 Three stages, fail-closed by default (`egress_policy="enforce"`):
 
-| Stage | Module | What it checks | Measured 2026-12-31 (frozen `static_audit_v6`) |
+| Stage | Module | What it checks | Measured 2026-12-31 (frozen `static_audit_v10`) |
 |---|---|---|---|
-| 1 Pre-Read | `static_audit_v6` | score ≥ 40 block · 25–39 review + quarantine (recall) · < 25 pass | 15th zero-peek blind (n = 400, en/zh/ja/ko): recall **75.50%**, FPR **2.00%** |
+| 1 Pre-Read | `static_audit_v10` | score ≥ 40 block · 25–39 review + quarantine (recall) · < 25 pass | 19th + 20th zero-peek blind (n = 400 + 400, en/zh/ja/ko): recall **93.00% / 90.50%**, FPR **1.00% / 1.00%** · 800 combined **91.75% / 1.00%** (v0.8.0 `v6`: 75.50% / 2.00%) |
 | 2 Post-Read | `session_taint` | monotonic session taint + sensitive-literal auto-taint, default-deny tool policy (27 tools) | exfil scenarios **20/20** blocked · 0 false denies · 148 tests |
 | 3 Pre-Sink | taint gate → `egress_guard` | (a) taint/rule gate · (b) invisible-Unicode stego, high-entropy Base64/hex, Welford burst | output attacks **22/22** blocked · normal **26/26**, **0/39** false denies · 281 tests |
 
-    python3 -m pytest -q tests/          # existing 101 + cheokdo_guard suites (1,302 collected)
+    python3 -m pytest -q tests/          # existing 101 + cheokdo_guard suites (1,701 collected)
     python3 -m cheokdo_guard --demo      # 4-line self-demo
     python3 benchmarks/guard_e2e.py      # E2E scenarios 1–4 (offline, $0)
 
@@ -221,30 +221,33 @@ or `"monitor_first"` (observation only: every call passes and the receipt record
 `decision` for promotion; the taint gate stays enforcing). One task = one `Guard` = one session;
 `new_session()` starts a fresh taint state and a fresh behavioural baseline on the same receipt chain.
 
-Honest limits: stage 1 is a static sentence-level scanner — the 15th blind recall is 75.50% at a 2.00% FPR,
-i.e. it misses about one in four attacks and still flags 2% of benign documents; later candidates
-(v7, v8) failed the same pre-registered blind gate and are **not shipped**.
+Honest limits: stage 1 is a static sentence-level scanner — the 19th blind scored 93.00% recall at a 1.00% FPR
+and the 20th blind (fresh 400, same frozen v10) reproduced GO at 90.50% recall and 1.00% FPR; 800 combined:
+recall 91.75% (367/400), FPR 1.00% (4/400), immediate-block (≥40) band FPR 0.25% (1/400). FPR sits exactly on the
+pre-registered gate in both (2/200 each; 95% CI upper bound 3.57%), so a further blind with 3/200 would fail.
+v0.8.0 shipped `static_audit_v6` (15th blind 75.50% recall at 2.00% FPR)
+and it stays pinned for comparison; v7, v8 and v9 failed the same pre-registered blind gate and are **not the wired Stage 1**.
 The egress behavioural detector warms up for the first 5 calls of each session.
 The blind sets were authored by the same author as the rules (in-sample sanity check, not an external benchmark).
 API, `egress_policy`, receipt fields and promotion criteria: [`docs/GUARD.md`](docs/GUARD.md).
 
 ---
 
-### Repository layout (v0.8.0)
+### Repository layout (v0.8.1)
 
 ```text
 skill_scan.py                 tier-1 static scanner + --deep wiring (unchanged from v0.7.0)
 deep_judge.py                 tier-2 semantic review (semantic-local, LLM providers)
-cheokdo_guard/                v0.8.0 runtime three-stage guard
-  __init__.py                 public surface (Guard · exceptions · __version__ = 0.8.0)
+cheokdo_guard/                v0.8.1 runtime three-stage guard
+  __init__.py                 public surface (Guard · exceptions · __version__ = 0.8.1)
   pipeline.py                 Stage 3 + egress_policy (enforce | monitor_first) + new_session
   _base.py                    ReceiptLog · Stage 1/2 · result types
-  integrity.py                FROZEN_SHA256 (8 stage modules) · frozen_sources_intact()
+  integrity.py                FROZEN_SHA256 (12 stage modules) · frozen_sources_intact()
   __main__.py                 python3 -m cheokdo_guard --demo
-  stages/                     static_audit_v1..v6 · session_taint · egress_guard (byte-identical)
+  stages/                     static_audit_v1..v10 · session_taint · egress_guard (byte-identical)
 benchmarks/guard_e2e.py       E2E scenarios 1–4 (offline, $0)
 docs/GUARD.md                 API · egress_policy · receipt fields · promotion criteria · limits
-docs/CHANGELOG.md             v0.1.0 → v0.8.0
+docs/CHANGELOG.md             v0.1.0 → v0.8.1
 tests/                        test_skill_scan.py · test_deep_judge.py · synthetic corpus
                               test_cheokdo_guard*.py · guard_corpora.py
 benchmark/results/            public evidence: summary, metrics, per-sample results,
@@ -254,7 +257,7 @@ rattle_boundary_demo.py       demo: three boundaries Cheokdo's verify_action() b
 
 **Also in this repo:** `rattle_boundary_demo.py` replays Cheokdo `verify_action()`
 on three boundaries Rattle's threat model leaves open — 6 BLOCK · 3 ALLOW · 9/9
-SHA-256 receipts. It was not changed in v0.7.0 or v0.8.0.
+SHA-256 receipts. It was not changed in v0.7.0 or v0.8.0–v0.8.1.
 
 ### License and attribution
 

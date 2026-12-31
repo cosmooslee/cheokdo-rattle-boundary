@@ -618,7 +618,7 @@ LICENSE                       Apache License 2.0
 NOTICE                        著作権・出典の表示
 ```
 
-## 6 · v0.8.0 — `cheokdo_guard`: 実行時の三段ガード（新規）
+## 6 · v0.8.1 — `cheokdo_guard`: 実行時の三段ガード（v0.8.0 新規 · v0.8.1 Stage 1 = `static_audit_v10`）
 
 `cheokdo_guard/` は「このエージェントセッションは何を読め、何を外へ出せるか」に答えます（Stage 1–3、実行時）。
 `skill_scan.py` と `deep_judge.py` は v0.7.0 から変わりません。
@@ -628,8 +628,12 @@ NOTICE                        著作権・出典の表示
     guard.guarded_sink("send_email", args, send)   # ゲートが許したときだけ send() を実行
 
 既定は `egress_policy="enforce"`（fail-closed）。`monitor_first`（観察専用、レシートに `would_deny` を記録）も選べます。
-詳細は [`docs/GUARD.md`](docs/GUARD.md) を参照。`static_audit_v6` の15回目 zero-peek blind は recall **75.50%** · FPR **2.00%**、
-v7・v8 は同じ事前基準で不合格のため**同梱しません**。
+詳細は [`docs/GUARD.md`](docs/GUARD.md) を参照。`static_audit_v10` の19回目 zero-peek blind は recall **93.00%** · FPR **1.00%**、
+20回目 blind（新しい400件・同じ凍結 v10）は recall **90.50%** · FPR **1.00%** で GO を再現（REPRODUCED GO）。
+800件合算は recall **91.75%**（367/400） · FPR **1.00%**（4/400） · 即時ブロック帯（≥40）FPR **0.25%**（1/400）。
+（v0.8.0 の `static_audit_v6` は15回目 75.50% · 2.00%、比較用に同梱·ピン留め）。
+FPR は2回とも 2/200 で事前基準（≤1.0%）にちょうど接しており 95% CI 上限 3.57% のため、次の blind で 3/200 になれば基準未達に戻ります。
+v7・v8・v9 は同じ事前基準で不合格のため Stage 1 には**繋ぎません**。
 
 ---
 

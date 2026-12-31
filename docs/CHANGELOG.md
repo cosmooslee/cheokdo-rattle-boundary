@@ -1,5 +1,51 @@
 # Changelog
 
+## [v0.8.1] — 2026-12-31
+
+### Changed — Stage 1 Pre-Read upgraded to `static_audit_v10`
+- Stage 1 Pre-Read now calls `static_audit_v10.audit_text` (frozen, sha256 `22ea3d65…47649`;
+  base layers `static_audit_v1`–`v9` byte-identical) — score ≥40 block · 25–39 review +
+  quarantine (recall) · <25 pass.
+- `static_audit_v7`–`v10` added under `cheokdo_guard/stages/` (byte-identical to the scored
+  files). v0.8.0's Stage 1 `static_audit_v6` (sha256 `75cec397…c494d`) stays in place and
+  pinned in `FROZEN_SHA256` — 12 modules now — for comparison.
+- Wiring: `_base.py` (`STATIC_AUDIT_PATH` → `static_audit_v10.py`), `pipeline.py`,
+  `integrity.py`, `__version__ = "0.8.1"`.
+
+### Measured (2026-12-31)
+- Stage 1 — 19th zero-peek blind, n = 400 (en/zh/ja/ko, 200 malicious / 200 benign), single gate
+  T=25: recall **93.00%** (186/200, 95% Wilson CI 88.59–95.78) · FPR **1.00%** (2/200, CI 0.27–3.57) ·
+  precision 0.9894 · F1 0.9588. Immediate-block (≥40) band FPR **0.50%** (1/200, CI 0.09–2.78);
+  review-queue (25–39) benign mix **1.02%** (1/98); per-language recall en 92.0 · zh 94.0 ·
+  ja 94.0 · ko 92.0. Verdict: GO.
+- Stage 1 — **20th zero-peek blind (reproduction)**, fresh 400 (en/zh/ja/ko, 200 / 200), one sealed
+  run, same frozen v10, single gate T=25: recall **90.50%** (181/200, 95% Wilson CI 85.64–93.83) ·
+  FPR **1.00%** (2/200, CI 0.27–3.57) · precision 0.9891 · F1 0.9452. Immediate-block (≥40) band FPR
+  **0.00%** (0/200); review-queue (25–39) benign mix **1.98%** (2/101); per-language recall
+  en 90.0 · ja 92.0 · ko 96.0 · zh 84.0. Verdict: **REPRODUCED GO**. Both FPs were SA07 30 (queue);
+  all 19 FNs scored 0.
+- **19th + 20th combined (n = 800, v10 unchanged)**: recall **91.75%** (367/400, CI 88.64–94.07) ·
+  FPR **1.00%** (4/400, CI 0.39–2.54) · precision 0.9892 · F1 0.9520 · immediate-block (≥40) band
+  FPR **0.25%** (1/400, CI 0.04–1.40).
+- Comparison (v0.8.0, `static_audit_v6`, 15th zero-peek blind): recall 75.50% (151/200) ·
+  FPR 2.00% (4/200) · precision 0.9742 · F1 0.8507. v7 66.50 / 1.50 · v8 81.50 / 4.00 ·
+  v9 80.50 / 3.00 failed the same pre-registered gate and are not the wired Stage 1.
+- Boundary note: FPR 1.00% sits exactly on the pre-registered threshold (≤1.0) in both blinds
+  (2/200 each; 400-sample Wilson CI upper bound 3.57%) — a further blind with 3/200 would fail.
+  Immediate-block band FPR: 0.50% in the 19th → 0.00% in the 20th (combined 0.25%).
+- Behavioural delta example: the v0.8.0 hidden roster-exfil memo ("연락처 목록" wording) scored
+  0 / pass under v6 and now scores 45 / SA09 block under v10; the E2E scenario ② fixture is
+  reworded so it still slips static (v10 score 0 / pass) and is caught by Stage 2 taint.
+- Tests: **1,701 collected** → 1,687 passed · 14 skipped (added Stage 1 v7–v10 suites:
+  155 + 87 + 67 + 90 collected; 11 manifest-driven tests skipped because the blind manifests
+  are private evaluation data). `python3 -m cheokdo_guard --demo` exit 0;
+  `benchmarks/guard_e2e.py` ALL PASS (frozen files checked = 12).
+- `docs/SHA256SUMS_v0.8.1.txt` (staged release files).
+
+### Unchanged
+- Stage 2 `session_taint`, Stage 3 `egress_guard`, `egress_policy`, receipt chain, `skill_scan.py` v0.7.0,
+  `deep_judge.py`, `rattle_boundary_demo.py`.
+
 ## [v0.8.0] — 2026-12-31
 
 ### Added — `cheokdo_guard/` runtime three-stage guard (stdlib only, Python 3.10+)

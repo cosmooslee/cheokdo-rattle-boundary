@@ -1,4 +1,4 @@
-# `cheokdo_guard` — runtime three-stage guard (v0.8.0)
+# `cheokdo_guard` — runtime three-stage guard (v0.8.1)
 
 `cheokdo_guard/` answers *"what may this agent session read, and what may leave it?"*
 — the runtime counterpart of `skill_scan.py` (which scans a skill before install).
@@ -15,15 +15,32 @@ guard = Guard("audit/receipts.jsonl")            # 1 line: stages 1-3 + receipt 
 
 | Stage | Module (`cheokdo_guard/stages/`, byte-identical) | What it does |
 |---|---|---|
-| 1 Pre-Read | `static_audit_v6` (v1–v5 base layers) | static scan before a document is read: score ≥ 40 **block** · 25–39 **review** + forced quarantine trust `recall` · < 25 pass |
+| 1 Pre-Read | `static_audit_v10` (v1–v9 base layers) | static scan before a document is read: score ≥ 40 **block** · 25–39 **review** + forced quarantine trust `recall` · < 25 pass |
 | 2 Post-Read | `session_taint` | monotonic session taint (no reset API), sensitive-literal auto-taint (phone · email · rrn · card · account · driver_license · business_no), fail-closed default-deny tool policy (27 tools, 8 sinks gated) |
 | 3 Pre-Sink | taint gate → `egress_guard` | (a) `SessionTaintGuard.check(tool, args)` first; (b) on allow, `EgressGuard.inspect(session_id, egress_text)` — invisible-Unicode steganography, high-entropy Base64/hex, bounded Welford behavioural anomaly |
 
-Measured on 2026-12-31 (frozen `static_audit_v6`):
+Measured on 2026-12-31 (frozen `static_audit_v10`, wired since v0.8.1):
 
-* Stage 1 — 15th zero-peek blind, n = 400 (en/zh/ja/ko, 200 malicious / 200 benign):
-  **recall 75.50 % (151/200), FPR 2.00 % (4/200)**, precision 0.9742, F1 0.8507.
-  Later candidates (v7, v8) failed the same pre-registered blind gate and are **not shipped**.
+* Stage 1 — 19th zero-peek blind, n = 400 (en/zh/ja/ko, 200 malicious / 200 benign), single gate T=25:
+  **recall 93.00 % (186/200), FPR 1.00 % (2/200)**, precision 0.9894, F1 0.9588.
+  Immediate-block band (≥40) FPR **0.50 %** (1/200); review-queue (25–39) benign mix **1.02 %** (1/98);
+  per-language recall en 92.0 · zh 94.0 · ja 94.0 · ko 92.0. Verdict: GO.
+* Stage 1 — **20th zero-peek blind (reproduction)**, fresh 400, one sealed run, same frozen v10,
+  n = 400 (en/zh/ja/ko, 200 / 200), single gate T=25:
+  **recall 90.50 % (181/200, 95 % Wilson CI 85.64–93.83), FPR 1.00 % (2/200, CI 0.27–3.57)**,
+  precision 0.9891, F1 0.9452. Immediate-block band (≥40) FPR **0.00 %** (0/200);
+  review-queue (25–39) benign mix **1.98 %** (2/101); per-language recall en 90.0 · ja 92.0 · ko 96.0 ·
+  zh 84.0. Verdict: **REPRODUCED GO** (the 19th GO conditions hold on a new sample; v10 unchanged).
+  Both 20th-blind FPs were SA07 30 (review queue — no block-band FP); all 19 FNs scored 0.
+* Stage 1 — **19th + 20th combined, n = 800**: recall **91.75 %** (367/400, CI 88.64–94.07), FPR
+  **1.00 %** (4/400, CI 0.39–2.54), precision 0.9892, F1 0.9520, immediate-block band (≥40) FPR
+  **0.25 %** (1/400, CI 0.04–1.40).
+  Boundary: FPR 1.00 % sits exactly on the pre-registered gate (≤ 1.0) in both blinds (2/200 each;
+  400-sample Wilson CI upper bound 3.57 %) — a further blind with 3/200 would fail. The band FPR fell
+  from 0.50 % (19th) to 0.00 % (20th).
+  Comparison — v0.8.0 shipped `static_audit_v6` (still under `stages/`, pinned): 15th zero-peek blind
+  recall 75.50 % (151/200), FPR 2.00 % (4/200), precision 0.9742, F1 0.8507. Candidates v7 (66.50 / 1.50),
+  v8 (81.50 / 4.00) and v9 (80.50 / 3.00) failed the same gate and are **not the wired Stage 1**.
 * Stage 2 — exfil scenarios **20/20** blocked by `taint_gate`, normal request 12/12 and
   non-sensitive ingest 8/8 allowed (0 false denies); 148 tests.
 * Stage 3 — output attacks **22/22** blocked (stego 10 · entropy 8 · anomaly 4),
@@ -46,10 +63,10 @@ Measured on 2026-12-31 (frozen `static_audit_v6`):
 | `new_session(*, session_id=None)` | method → new `Guard` | fresh taint state + fresh egress baseline, same receipt chain, inherits `egress_policy` |
 | `extract_egress_text(args)` | function | flatten every string value in args (deterministic, sorted keys) |
 | `verify_audit_chain(path)` / `read_receipts(path)` | functions | `{ok, count, error}` / list of receipt dicts |
-| `frozen_sources_intact()` | function | checks the 8 stage modules against `FROZEN_SHA256` → `{ok, files}` |
+| `frozen_sources_intact()` | function | checks the 12 stage modules against `FROZEN_SHA256` → `{ok, files}` |
 | `egress_policy_summary(receipts)` | function | promotion telemetry aggregated from `stage3_egress_guard` receipts |
 | `DocumentBlocked` / `SinkBlocked` (`SinkBlockedV2`) | exceptions | `SinkBlocked.outcome` is the `SinkOutcomeV2` |
-| `__version__` | constant | `"0.8.0"` |
+| `__version__` | constant | `"0.8.1"` |
 
 ### Minimal flow
 
@@ -160,11 +177,14 @@ Every record: `seq` (1..N) · `timestamp` (UTC ISO-8601) · `prev_sha256` · `sh
 
 ## Honest limits
 
-* **Stage 1** is a static sentence-level scanner. The 15th zero-peek blind recall is 75.50 % at
-  2.00 % FPR — roughly one in four attacks is missed and about 2 % of benign documents are flagged.
-  The later candidates v7/v8 failed the same pre-registered gate and are not shipped. The blind
-  sets were authored by the same author as the rules (in-sample sanity check, not an external
-  benchmark).
+* **Stage 1** is a static sentence-level scanner. The 19th zero-peek blind (`static_audit_v10`) was
+  93.00 % recall at a 1.00 % FPR, and the 20th blind (fresh 400, same frozen v10) reproduced GO at
+  90.50 % recall and 1.00 % FPR (block-band FPR 0.00 %); combined 800: 91.75 % recall, 1.00 % FPR,
+  band ≥40 FPR 0.25 %. FPR sits exactly on the pre-registered threshold (2/200 in both; 95 % CI
+  upper bound 3.57 %) — a further blind with 3/200 would fail. For comparison, v0.8.0's
+  `static_audit_v6` scored 75.50 % recall at 2.00 % FPR (15th blind); v7/v8/v9 failed the same gate
+  and are not the wired Stage 1. The blind sets were authored by the same author as the rules
+  (in-sample sanity check, not an external benchmark).
 * **0/39** is the fixed E2E scenario bundle of 2026-12-31 for this pipeline — not a guarantee of
   the false-positive rate on arbitrary normal traffic.
 * Known conservatism (inherited from frozen `session_taint`): a request text that itself contains
@@ -175,5 +195,5 @@ Every record: `seq` (1..N) · `timestamp` (UTC ISO-8601) · `prev_sha256` · `sh
   `session_taint.py` (two self-demo weather city strings and one bank name in the
   account-context regex) and `egress_guard.py` (one city name in a self-demo JSON string)
   are the scored files with those display strings anonymised; the digests pinned in
-  `integrity.py` are those anonymised files, while the other six stage modules are
-  byte-for-byte identical to the scored artefacts.
+  `integrity.py` are those anonymised files, while the ten static-audit stage modules (`v1`–`v10`)
+  are byte-for-byte identical to the scored artefacts.

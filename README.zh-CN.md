@@ -576,7 +576,7 @@ LICENSE                       Apache License 2.0
 NOTICE                        版权与出处声明
 ```
 
-## 6 · v0.8.0 — `cheokdo_guard`: 运行时的三段守卫（新增）
+## 6 · v0.8.1 — `cheokdo_guard`: 运行时的三段守卫（v0.8.0 新增 · v0.8.1 Stage 1 = `static_audit_v10`）
 
 `cheokdo_guard/` 回答「这个智能体会话能读什么、什么能离开它」（Stage 1–3，运行时）。
 `skill_scan.py` 与 `deep_judge.py` 自 v0.7.0 起未变。
@@ -586,8 +586,12 @@ NOTICE                        版权与出处声明
     guard.guarded_sink("send_email", args, send)   # 只有关口放行时才执行 send()
 
 默认 `egress_policy="enforce"`（fail-closed）；也可选 `monitor_first`（仅观察，回执记录 `would_deny`）。
-详见 [`docs/GUARD.md`](docs/GUARD.md)。`static_audit_v6` 第 15 次 zero-peek blind：recall **75.50%** · FPR **2.00%**；
-v7、v8 未通过同一预设门槛，**不随包发布**。
+详见 [`docs/GUARD.md`](docs/GUARD.md)。`static_audit_v10` 第 19 次 zero-peek blind：recall **93.00%** · FPR **1.00%**；
+第 20 次 blind（全新 400 条、同一冻结 v10）recall **90.50%** · FPR **1.00%**，复现 GO（REPRODUCED GO）。
+800 条合计：recall **91.75%**（367/400） · FPR **1.00%**（4/400） · 即时阻断带（≥40）FPR **0.25%**（1/400）。
+（v0.8.0 的 `static_audit_v6` 为第 15 次 75.50% · 2.00%，仍同包并锁定以供对比）。
+FPR 两次均为 2/200，正好位于预设门槛（≤1.0%），95% CI 上限 3.57%；下一次 blind 若为 3/200 即回到未达标。
+v7、v8、v9 未通过同一预设门槛，**不作为 Stage 1 接入**。
 
 ---
 

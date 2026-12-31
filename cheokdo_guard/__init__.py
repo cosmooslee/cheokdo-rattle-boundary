@@ -1,4 +1,4 @@
-"""cheokdo_guard — the Cheokdo runtime three-stage guard (v0.8.0).
+"""cheokdo_guard — the Cheokdo runtime three-stage guard (v0.8.1).
 
 One line wires the three-stage defence pipeline and one SHA-256 receipt chain:
 
@@ -8,7 +8,7 @@ One line wires the three-stage defence pipeline and one SHA-256 receipt chain:
     guard.guarded_sink("send_email", args, send) # runs send() only if the gate allows
 
 Stages (frozen modules under ``cheokdo_guard/stages/``, shipped byte-identical):
-  1. Pre-Read  ``static_audit_v6`` — static scan of a document before it is read.
+  1. Pre-Read  ``static_audit_v10`` — static scan of a document before it is read.
   2. Post-Read ``session_taint``   — monotonic session taint + literal auto-taint.
   3. Pre-Sink  taint gate -> ``egress_guard`` — output-side stego / entropy /
      behavioural anomaly guard.

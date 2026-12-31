@@ -618,6 +618,21 @@ LICENSE                       Apache License 2.0
 NOTICE                        著作権・出典の表示
 ```
 
+## 6 · v0.8.0 — `cheokdo_guard`: 実行時の三段ガード（新規）
+
+`cheokdo_guard/` は「このエージェントセッションは何を読め、何を外へ出せるか」に答えます（Stage 1–3、実行時）。
+`skill_scan.py` と `deep_judge.py` は v0.7.0 から変わりません。
+
+    from cheokdo_guard import Guard
+    guard = Guard("audit/receipts.jsonl")          # 1行: 三段 + SHA-256 レシートチェーン
+    guard.guarded_sink("send_email", args, send)   # ゲートが許したときだけ send() を実行
+
+既定は `egress_policy="enforce"`（fail-closed）。`monitor_first`（観察専用、レシートに `would_deny` を記録）も選べます。
+詳細は [`docs/GUARD.md`](docs/GUARD.md) を参照。`static_audit_v6` の15回目 zero-peek blind は recall **75.50%** · FPR **2.00%**、
+v7・v8 は同じ事前基準で不合格のため**同梱しません**。
+
+---
+
 ## ライセンス
 
 Apache License 2.0 — [LICENSE](LICENSE) と [NOTICE](NOTICE) を参照。独立したデモであり、Anthropic や

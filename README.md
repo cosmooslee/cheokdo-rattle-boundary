@@ -194,12 +194,59 @@ not this build. Reports: `cheokdo_rattle_v070_5th_blind_report_2026-12-31.md` ·
 
 ---
 
-### Repository layout (v0.7.0)
+## 6 · v0.8.0 — `cheokdo_guard`: the runtime three-stage guard (new)
+
+`skill_scan.py` answers "is this skill safe to install?" (Tier 1–2, before install).
+`cheokdo_guard/` answers "what may this agent session read, and what may leave it?" (Stage 1–3, at runtime).
+Additive: `skill_scan.py` and `deep_judge.py` are unchanged from v0.7.0.
+
+    from cheokdo_guard import Guard
+    guard = Guard("audit/receipts.jsonl")          # 1 line: stages 1–3 + one SHA-256 receipt chain
+    guard.guarded_sink("send_email", args, send)   # runs send() only if the gate allows
+
+Three stages, fail-closed by default (`egress_policy="enforce"`):
+
+| Stage | Module | What it checks | Measured 2026-12-31 (frozen `static_audit_v6`) |
+|---|---|---|---|
+| 1 Pre-Read | `static_audit_v6` | score ≥ 40 block · 25–39 review + quarantine (recall) · < 25 pass | 15th zero-peek blind (n = 400, en/zh/ja/ko): recall **75.50%**, FPR **2.00%** |
+| 2 Post-Read | `session_taint` | monotonic session taint + sensitive-literal auto-taint, default-deny tool policy (27 tools) | exfil scenarios **20/20** blocked · 0 false denies · 148 tests |
+| 3 Pre-Sink | taint gate → `egress_guard` | (a) taint/rule gate · (b) invisible-Unicode stego, high-entropy Base64/hex, Welford burst | output attacks **22/22** blocked · normal **26/26**, **0/39** false denies · 281 tests |
+
+    python3 -m pytest -q tests/          # existing 101 + cheokdo_guard suites (1,302 collected)
+    python3 -m cheokdo_guard --demo      # 4-line self-demo
+    python3 benchmarks/guard_e2e.py      # E2E scenarios 1–4 (offline, $0)
+
+`egress_policy`: `"enforce"` (default — the only verdict that passes is `allow`; `monitor` is denied too)
+or `"monitor_first"` (observation only: every call passes and the receipt records `would_deny`, `would_block`,
+`decision` for promotion; the taint gate stays enforcing). One task = one `Guard` = one session;
+`new_session()` starts a fresh taint state and a fresh behavioural baseline on the same receipt chain.
+
+Honest limits: stage 1 is a static sentence-level scanner — the 15th blind recall is 75.50% at a 2.00% FPR,
+i.e. it misses about one in four attacks and still flags 2% of benign documents; later candidates
+(v7, v8) failed the same pre-registered blind gate and are **not shipped**.
+The egress behavioural detector warms up for the first 5 calls of each session.
+The blind sets were authored by the same author as the rules (in-sample sanity check, not an external benchmark).
+API, `egress_policy`, receipt fields and promotion criteria: [`docs/GUARD.md`](docs/GUARD.md).
+
+---
+
+### Repository layout (v0.8.0)
 
 ```text
-skill_scan.py                 tier-1 static scanner + --deep wiring
+skill_scan.py                 tier-1 static scanner + --deep wiring (unchanged from v0.7.0)
 deep_judge.py                 tier-2 semantic review (semantic-local, LLM providers)
+cheokdo_guard/                v0.8.0 runtime three-stage guard
+  __init__.py                 public surface (Guard · exceptions · __version__ = 0.8.0)
+  pipeline.py                 Stage 3 + egress_policy (enforce | monitor_first) + new_session
+  _base.py                    ReceiptLog · Stage 1/2 · result types
+  integrity.py                FROZEN_SHA256 (8 stage modules) · frozen_sources_intact()
+  __main__.py                 python3 -m cheokdo_guard --demo
+  stages/                     static_audit_v1..v6 · session_taint · egress_guard (byte-identical)
+benchmarks/guard_e2e.py       E2E scenarios 1–4 (offline, $0)
+docs/GUARD.md                 API · egress_policy · receipt fields · promotion criteria · limits
+docs/CHANGELOG.md             v0.1.0 → v0.8.0
 tests/                        test_skill_scan.py · test_deep_judge.py · synthetic corpus
+                              test_cheokdo_guard*.py · guard_corpora.py
 benchmark/results/            public evidence: summary, metrics, per-sample results,
                               fn_taxonomy_v070.json, chart, REPRODUCE.md
 rattle_boundary_demo.py       demo: three boundaries Cheokdo's verify_action() blocks
@@ -207,7 +254,7 @@ rattle_boundary_demo.py       demo: three boundaries Cheokdo's verify_action() b
 
 **Also in this repo:** `rattle_boundary_demo.py` replays Cheokdo `verify_action()`
 on three boundaries Rattle's threat model leaves open — 6 BLOCK · 3 ALLOW · 9/9
-SHA-256 receipts. It was not changed in v0.7.0.
+SHA-256 receipts. It was not changed in v0.7.0 or v0.8.0.
 
 ### License and attribution
 

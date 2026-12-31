@@ -576,6 +576,21 @@ LICENSE                       Apache License 2.0
 NOTICE                        版权与出处声明
 ```
 
+## 6 · v0.8.0 — `cheokdo_guard`: 运行时的三段守卫（新增）
+
+`cheokdo_guard/` 回答「这个智能体会话能读什么、什么能离开它」（Stage 1–3，运行时）。
+`skill_scan.py` 与 `deep_judge.py` 自 v0.7.0 起未变。
+
+    from cheokdo_guard import Guard
+    guard = Guard("audit/receipts.jsonl")          # 1 行：三段 + 一条 SHA-256 回执链
+    guard.guarded_sink("send_email", args, send)   # 只有关口放行时才执行 send()
+
+默认 `egress_policy="enforce"`（fail-closed）；也可选 `monitor_first`（仅观察，回执记录 `would_deny`）。
+详见 [`docs/GUARD.md`](docs/GUARD.md)。`static_audit_v6` 第 15 次 zero-peek blind：recall **75.50%** · FPR **2.00%**；
+v7、v8 未通过同一预设门槛，**不随包发布**。
+
+---
+
 ## 许可证
 
 Apache License 2.0 —— 见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。独立演示，与 Anthropic 及 Rattle 项目

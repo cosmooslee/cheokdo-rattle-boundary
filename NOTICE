@@ -7,3 +7,7 @@ rattle/docs/THREAT_MODEL_DETAILS.md) remain the work of their authors and are
 included for attribution and commentary. The demo uses the published
 cheokdo-guardrail-mcp package (Apache-2.0) without modifying it.
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+cheokdo_guard (v0.8.0) re-implements design principles described in the public READMEs of
+humanbound-firewall (Apache-2.0), Janus (MIT), sqlguardllm (Apache-2.0) and sentinel-protocol (MIT).
+No source code from those projects is copied; all code here is original.

@@ -603,6 +603,41 @@ LICENSE                       Apache License 2.0
 NOTICE                        저작권·출처 고지
 ```
 
+## 6 · v0.8.0 — `cheokdo_guard`: 실행 시점 3단 가드 (신규)
+
+`skill_scan.py`는 "이 스킬을 설치해도 되는가?"(설치 전, Tier 1–2)에 답한다.
+`cheokdo_guard/`는 "이 에이전트 세션이 무엇을 읽고, 무엇이 밖으로 나갈 수 있는가?"(실행 시점, Stage 1–3)에 답한다.
+`skill_scan.py`·`deep_judge.py`는 v0.7.0에서 바뀌지 않았다.
+
+    from cheokdo_guard import Guard
+    guard = Guard("audit/receipts.jsonl")          # 1줄: 3단 방어선 + SHA-256 영수증 체인 1개
+    guard.guarded_sink("send_email", args, send)   # 관문이 허용할 때만 send() 실행
+
+기본은 `egress_policy="enforce"`(fail-closed):
+
+| 단 | 모듈 | 검사 | 실측 2026-12-31 (동결 `static_audit_v6`) |
+|---|---|---|---|
+| 1 Pre-Read | `static_audit_v6` | score ≥ 40 block · 25–39 review + 격리(recall) · < 25 pass | 15차 zero-peek blind (n = 400, en/zh/ja/ko): recall **75.50%**, FPR **2.00%** |
+| 2 Post-Read | `session_taint` | 단조 세션 태인트 + 민감리터럴 자동 태인트, 기본거부 도구 정책(27종) | 유출 시나리오 **20/20** 차단 · 오차단 0 · 테스트 148 |
+| 3 Pre-Sink | taint gate → `egress_guard` | (a) 태인트/규칙 게이트 · (b) 비가시 유니코드 스테가노, 고엔트로피 Base64/hex, Welford 버스트 | 출력측 공격 **22/22** 차단 · 정상 **26/26**, **0/39** 오차단 · 테스트 281 |
+
+    python3 -m pytest -q tests/          # 기존 101 + cheokdo_guard 스위트 (수집 1,302)
+    python3 -m cheokdo_guard --demo      # 4줄 자체 시연
+    python3 benchmarks/guard_e2e.py      # E2E 시나리오 1–4 (오프라인, $0)
+
+`egress_policy`: `"enforce"`(기본 — `allow`만 통과, `monitor`도 차단) 또는
+`"monitor_first"`(관찰 전용: 모든 호출이 통과하고 영수증에 승격용 `would_deny`·`would_block`·`decision`을 남긴다.
+태인트 게이트는 그대로 강제). 작업 1개 = `Guard` 1개 = 세션 1개;
+`new_session()`은 같은 영수증 체인 위에서 새 태인트 상태와 새 행동 기준선을 시작한다.
+
+한계: Stage 1은 문장 단위 정적 스캐너로 15차 blind recall 75.50% · FPR 2.00%(공격 4건 중 1건가량 미탐, 정상 문서 2% 오탐).
+후속 후보 v7·v8은 같은 사전 기준 blind에서 탈락해 **싣지 않는다**.
+egress 행동 탐지는 세션마다 첫 5회 호출 동안 웜업 상태다.
+blind 세트는 규칙 작성자와 같은 저자가 만들어 in-sample 점검에 해당한다(외부 벤치마크 아님).
+API·정책·영수증·승격 기준: [`docs/GUARD.md`](docs/GUARD.md).
+
+---
+
 ## 라이선스
 
 Apache License 2.0 — [LICENSE](LICENSE), [NOTICE](NOTICE) 참고. 독립 데모이며 Anthropic이나 Rattle
